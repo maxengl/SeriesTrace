@@ -65,6 +65,7 @@
     <button id="btnExport" class="ghost" data-tip="Export (CSV)|Rohwerte oder Intervallwerte (Minute bis Jahr) mit frei wählbarem Tagesbeginn und passender Kennzahl je Kurve"><svg><use href="#i-csv"/></svg><span class="t">Export</span></button>
     <button id="btnReport" class="ghost" data-tip="Bericht (PDF)|PDF-Bericht mit Diagramm, Kennzahlen, Ereignissen und Intervallwerten erzeugen"><svg><use href="#i-pdf"/></svg><span class="t">Bericht</span></button>
     <span class="vsep"></span>
+    <button id="btnSettings" class="ic flat" data-tip="Einstellungen|Leistung beim Einlesen (mehrere Prozessorkerne)"><svg><use href="#i-gear"/></svg></button>
     <button id="btnHelp" class="ic flat" data-tip="Hilfe|Einführung und Tastenkürzel|F1"><svg><use href="#i-help"/></svg></button>
     <button id="btnFull" class="ic flat" data-tip="Vollbild|Fenster auf ganzen Bildschirm vergrößern|F11"><svg><use href="#i-full"/></svg></button>
   </div>
@@ -334,6 +335,25 @@
       <span class="muted small">Änderungen wirken sofort.</span>
       <span class="spacer"></span>
       <button class="primary">Fertig</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="setDlg">
+  <form method="dialog" class="dlg narrow">
+    <h2>Einstellungen</h2>
+    <fieldset>
+      <legend>Leistung beim Einlesen</legend>
+      <label class="chk" data-tip="Mehrere Kerne|Große Dateien (ab 16 MB) werden in Blöcke geteilt und von mehreren Hilfsprozessen gleichzeitig gelesen. Das Ergebnis ist identisch, nur schneller. Standard: aus."><input type="checkbox" id="setPar"> Mehrere Prozessorkerne nutzen</label>
+      <div class="row"><label for="setCores">Anzahl Kerne</label><input id="setCores" class="num" type="number" min="1" step="1" placeholder="auto" data-tip="Anzahl Kerne|Leer = automatisch (Hälfte der Kerne). Es bleibt immer mindestens ein Kern frei."><span class="muted small">leer = automatisch (Hälfte)</span></div>
+      <div id="setInfo" class="set-info"></div>
+      <div class="muted small">Das Einlesen läuft immer mit niedriger Priorität – andere Programme haben Vorrang.
+        Reicht der freie Arbeitsspeicher nicht, wird automatisch auf einem Kern gelesen. Gilt ab dem nächsten Laden.</div>
+    </fieldset>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button value="cancel">Abbrechen</button>
+      <button class="primary" value="ok">Übernehmen</button>
     </div>
   </form>
 </dialog>

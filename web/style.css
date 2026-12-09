@@ -331,6 +331,9 @@ label.dis { opacity: .45; }
 .busy-sub { color: var(--muted); font-size: 12px; margin-top: 4px; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #busy.spin .busy-pct { visibility: hidden; }
 #busyCancel { margin-top: 14px; }
+.set-info { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.5; }
+.set-info b { font-variant-numeric: tabular-nums; }
+#setDlg .row label:first-child { width: 110px; }
 #busy.spin svg { animation: bspin 1s linear infinite; }
 #busy.spin .bar { stroke-dashoffset: 125 !important; transition: none; }
 @keyframes bspin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }

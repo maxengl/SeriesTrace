@@ -20,6 +20,7 @@ pyinstaller --noconfirm --clean --onedir --windowed ^
   --icon web\icon.ico ^
   --version-file version_info.txt ^
   --add-data "web;web" ^
+  --hidden-import parallel ^
   app.py || goto :error
 
 copy /y README.md dist\SeriesTrace\ >nul

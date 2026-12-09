@@ -56,6 +56,9 @@ class TimeParser:
 
     def __init__(self, mode: str = "auto") -> None:
         self._days: dict = {}
+        self._dates: dict = {}             # Datumstext (z. B. "01.07.2026") -> ms; je Tag nur einmal rechnen
+        self._fast_dmy = mode in ("auto", "dmy", "noepoch")
+        self._fast_ymd = mode in ("auto", "ymd", "noepoch")
         fixed = {"dmy": [self._dmy], "ymd": [self._ymd], "mdy": [self._mdy], "dmy_slash": [self._slash],
                  "epoch": [self._epoch], "noepoch": [self._dmy, self._ymd, self._slash]}
         self._order = fixed.get(mode) or [self._dmy, self._ymd, self._slash, self._epoch]
@@ -132,10 +135,43 @@ class TimeParser:
             return x * 1000.0
         return None
 
+    def _fast(self, s: str):
+        """Schnellweg für die häufigsten festen Formate „TT.MM.JJJJ hh:mm:ss[,fff]“ und „JJJJ-MM-TT hh:mm:ss[.fff]“:
+        Datum und Uhrzeit direkt an festen Stellen lesen statt per Suchmuster. Alles andere -> None (normaler Weg)."""
+        n = len(s)
+        if n < 19 or s[13] != ":" or s[16] != ":" or (s[10] != " " and s[10] != "T"):
+            return None
+        if s[2] == "." and s[5] == "." and self._fast_dmy:
+            key = s[:10]
+            day = self._dates.get(key)
+            if day is None:
+                day = self._dates[key] = self._day(int(s[6:10]), int(s[3:5]), int(s[0:2]))
+        elif s[4] == "-" and s[7] == "-" and self._fast_ymd:
+            key = s[:10]
+            day = self._dates.get(key)
+            if day is None:
+                day = self._dates[key] = self._day(int(s[0:4]), int(s[5:7]), int(s[8:10]))
+        else:
+            return None
+        ms = day + int(s[11:13]) * 3_600_000 + int(s[14:16]) * 60_000 + int(s[17:19]) * 1000
+        if n > 19:
+            f = s[20:]
+            if (s[19] != "." and s[19] != ",") or not f.isdigit() or len(f) > 6:
+                return None
+            ms += int((f + "000")[:3])
+        return ms
+
     def parse(self, s: str):
         s = s.strip()
         if not s:
             return None
+        if len(s) >= 19:
+            try:
+                v = self._fast(s)
+            except ValueError:          # z. B. Buchstaben an Zahlstellen oder ungültiges Datum
+                v = None
+            if v is not None:
+                return float(v)
         order = self._order
         for i, fn in enumerate(order):
             try:
@@ -195,6 +231,7 @@ class ParsedFile:
         self.encoding = ""
         self.fmt = ""
         self.error = None
+        self.note = ""             # z. B. „parallel gelesen (4 Prozesse)“
 
 
 DEFAULT_OPTIONS = {"delimiter": "auto", "decimal": "auto", "timeformat": "auto", "skip": 0, "timecols": "auto",
@@ -223,10 +260,11 @@ class LoadCancelled(BaseException):
     """Laden vom Benutzer abgebrochen (BaseException, damit die Fehlerbehandlung je Datei sie nicht abfängt)."""
 
 
-def parse_file(path: str, options: dict | None = None, progress=None, max_rows: int = 0) -> ParsedFile:
-    """Wie _parse_file, aber eine fehlerhafte Datei liefert nur eine Fehlermeldung statt abzubrechen."""
+def parse_file(path: str, options: dict | None = None, progress=None, max_rows: int = 0, par=None) -> ParsedFile:
+    """Wie _parse_file, aber eine fehlerhafte Datei liefert nur eine Fehlermeldung statt abzubrechen.
+    par: optional parallel.ParallelReader – große Dateien werden dann auf mehreren Kernen gelesen."""
     try:
-        return _parse_file(path, options, progress, max_rows)
+        return _parse_file(path, options, progress, max_rows, par)
     except Exception as exc:                       # noqa: BLE001 – jede Datei einzeln absichern
         pf = ParsedFile(path)
         pf.error = f"Datei nicht lesbar: {exc}"
@@ -304,7 +342,7 @@ def _file_encoding(path: str, forced: str = "auto") -> tuple:
         return detect_encoding(fh.read(1 << 20))
 
 
-def _parse_file(path: str, options: dict | None = None, progress=None, max_rows: int = 0) -> ParsedFile:
+def _parse_file(path: str, options: dict | None = None, progress=None, max_rows: int = 0, par=None) -> ParsedFile:
     """Datei zeilenweise einlesen (auch sehr große Dateien, geringer Speicherbedarf).
     options überschreiben die automatische Erkennung (siehe DEFAULT_OPTIONS).
     progress(anteil 0..1) meldet den Fortschritt anhand der bereits gelesenen Zeilen.
@@ -312,18 +350,18 @@ def _parse_file(path: str, options: dict | None = None, progress=None, max_rows:
     opt = {**DEFAULT_OPTIONS, **(options or {})}
     enc, label = _file_encoding(path, opt.get("encoding"))
     try:
-        pf = _parse_stream(path, enc, options, progress, max_rows)
+        pf = _parse_stream(path, enc, options, progress, max_rows, par)
     except UnicodeDecodeError:
         if enc.startswith(("utf-16", "utf-32")) or opt.get("encoding") not in (None, "", "auto"):
             raise
         # UTF-8 war nur am Dateianfang gültig -> als Windows-1252 lesen (kann jedes Byte darstellen)
         enc, label = "cp1252", "Windows-1252 (UTF-8 war ungültig)"
-        pf = _parse_stream(path, enc, options, progress, max_rows)
+        pf = _parse_stream(path, enc, options, progress, max_rows, par)
     pf.encoding = label
     return pf
 
 
-def _parse_stream(path, enc, options, progress, max_rows):
+def _parse_stream(path, enc, options, progress, max_rows, par=None):
     opt = {**DEFAULT_OPTIONS, **(options or {})}
     pf = ParsedFile(path)
     total = count_lines(path) if progress else 0
@@ -342,7 +380,7 @@ def _parse_stream(path, enc, options, progress, max_rows):
         d = opt.get("delimiter")
         delim = {"tab": "\t", "\\t": "\t"}.get(d, d) if d and d != "auto" else _sniff_delimiter(head[-1])
         reader = csv.reader(itertools.chain(head, fh), delimiter=delim)
-        rows = (r for r in reader if any(c.strip() for c in r))
+        rows = (r for r in reader if (r and r[0].strip()) or any(c.strip() for c in r))
         if max_rows:
             rows = itertools.islice(rows, max_rows + 1)
         first = next(rows, None)
@@ -352,11 +390,13 @@ def _parse_stream(path, enc, options, progress, max_rows):
             return pf
 
         header = [_clean_name(h) for h in first]
+        has_header = True
         # Keine Kopfzeile? (erste Zeile beginnt schon mit einem Zeitstempel)
         probe = TimeParser(opt.get("timeformat") or "auto")
         if probe.parse(header[0]) is not None or (len(header) > 1 and probe.parse(header[0] + " " + header[1]) is not None):
             sample.insert(0, first)
             header = [f"Spalte {i + 1}" for i in range(len(first))]
+            has_header = False
 
         decimal_comma = False
         if opt.get("decimal") in (",", "."):
@@ -373,8 +413,18 @@ def _parse_stream(path, enc, options, progress, max_rows):
             pf.fmt = f"Langformat (VarName/TimeString/VarValue), Trennzeichen '{delim}'"
             return pf
 
+        parallel = None
+        if par is not None and not max_rows:
+            def parallel(st):
+                return par.read_wide(path, enc, st, delim=delim, decimal_comma=decimal_comma,
+                                     timeformat=opt.get("timeformat") or "auto",
+                                     skip=max(0, int(opt.get("skip") or 0)), has_header=has_header,
+                                     progress=progress, total=total)
         _parse_wide(pf, header, sample, rows, tp, num, opt.get("timecols") or "auto", report,
-                    opt.get("timeformat") or "auto")
+                    opt.get("timeformat") or "auto", parallel)
+        if par is not None and par.note and not max_rows:
+            pf.note = par.note
+            par.note = ""
     renamed = _apply_names(pf, path, opt.get("names") or "auto")
     pf.fmt = f"Spaltenformat, Trennzeichen '{'Tab' if delim == chr(9) else delim}', " \
              f"Dezimal '{',' if decimal_comma else '.'}'"
@@ -383,6 +433,8 @@ def _parse_stream(path, enc, options, progress, max_rows):
         pf.fmt = pf.fmt.replace("Spaltenformat", f"Spaltenformat mit {pf.groups} Zeitspalten", 1)
     if renamed:
         pf.fmt += " · Kurvenname aus Dateiname"
+    if pf.note:
+        pf.fmt += " · " + pf.note
     return pf
 
 
@@ -482,21 +534,19 @@ def _detect_time_groups(header, data, mode="auto", timeformat="auto"):
     return groups
 
 
-def _parse_wide(pf, header, sample, rest, tp, num, timecols="auto", progress=None, timeformat="auto"):
-    data = sample
+def _wide_setup(header, sample, timecols="auto", timeformat="auto"):
+    """Spaltenaufbau bestimmen: Zeitspalten-Gruppen, Wertespalten, deren Zeitspalte und eindeutige Namen."""
     groups = _detect_time_groups(header, sample, timecols, timeformat)
     if not groups:
-        pf.error = "Keine Zeitstempel-Spalte erkannt"
-        return
+        return None
     tset = {c for g in groups for c in g}
-    width = max([len(header)] + [len(r) for r in data[:60]])
+    width = max([len(header)] + [len(r) for r in sample[:60]])
     vcols = [i for i in range(width) if i not in tset]
     # Jede Wertespalte gehört zur nächsten Zeitspalte links davon (sonst zur ersten)
-    owner = {}
+    owners = []
     for i in vcols:
         left = [k for k, g in enumerate(groups) if g[0] < i]
-        owner[i] = left[-1] if left else 0
-
+        owners.append(left[-1] if left else 0)
     # Namen: vollständiger Spaltentext, doppelte Namen eindeutig machen
     names, seen = [], {}
     for i in vcols:
@@ -507,35 +557,43 @@ def _parse_wide(pf, header, sample, rest, tp, num, timecols="auto", progress=Non
         else:
             seen[n] = 1
         names.append(n)
+    return {"groups": groups, "vcols": vcols, "owners": owners, "names": names}
 
-    # Speicher sparen: Alle Kurven einer Zeitspalte teilen sich EINE Zeitachse (gt), solange sie
-    # lückenlos sind. Erst wenn einer Kurve ein Wert fehlt, bekommt sie eine eigene Zeitachse (own).
+
+def _wide_rows(rows, st, tp, num, progress=None, first_ok=False):
+    """Datenzeilen verarbeiten -> (gt, own, vs, units, rows, skipped).
+
+    Speicher sparen: Alle Kurven einer Zeitspalte teilen sich EINE Zeitachse (gt), solange sie lückenlos sind.
+    Erst wenn einer Kurve ein Wert fehlt, bekommt sie eine eigene Zeitachse (own)."""
+    groups = st["groups"]
     gt = [array("d") for _ in groups]
-    own = [None] * len(vcols)
-    vs = [array("d") for _ in vcols]
+    own = [None] * len(st["vcols"])
+    vs = [array("d") for _ in st["vcols"]]
     units = None
-    first_ok = False
-    plan = [(j, i, owner[i], vs[j]) for j, i in enumerate(vcols)]
-    for k, r in enumerate(itertools.chain(sample, rest)):
+    nrows = skipped = 0
+    plan = [(j, i, gi, vs[j]) for j, (i, gi) in enumerate(zip(st["vcols"], st["owners"]))]
+    for k, r in enumerate(rows):
         if progress and k % 20000 == 0:
             progress(k)
         n = len(r)
         times = []
+        last_s = last_t = None
         for g in groups:
             if g[-1] >= n:
                 times.append(None)
-            elif len(g) == 2:
-                times.append(tp.parse(r[g[0]].strip() + " " + r[g[1]].strip()))
-            else:
-                times.append(tp.parse(r[g[0]]))
+                continue
+            ts = r[g[0]].strip() + " " + r[g[1]].strip() if len(g) == 2 else r[g[0]]
+            if ts != last_s:                    # mehrere Zeitspalten mit gleichem Text: nur einmal umwandeln
+                last_s, last_t = ts, tp.parse(ts)
+            times.append(last_t)
         if all(t is None for t in times):
             if not first_ok and units is None:
                 units = r          # mögliche Einheitenzeile
             else:
-                pf.skipped += 1
+                skipped += 1
             continue
         first_ok = True
-        pf.rows += 1
+        nrows += 1
         for gi, t in enumerate(times):
             if t is not None:
                 gt[gi].append(t)
@@ -551,16 +609,32 @@ def _parse_wide(pf, header, sample, rest, tp, num, timecols="auto", progress=Non
                 va.append(v)
             elif ta is None:
                 own[j] = gt[gi][:len(va)]          # ab hier eigene Zeitachse (Kopie bis zur Lücke)
+    return gt, own, vs, units, nrows, skipped
 
-    for k, (i, name) in enumerate(zip(vcols, names)):
+
+def _wide_finish(pf, st, res, num):
+    gt, own, vs, units, nrows, skipped = res
+    pf.rows += nrows
+    pf.skipped += skipped
+    for k, (i, gi, name) in enumerate(zip(st["vcols"], st["owners"], st["names"])):
         if len(vs[k]):
-            ta = own[k] if own[k] is not None else gt[owner[i]]
-            pf.curves[name] = (ta, vs[k])
+            pf.curves[name] = (own[k] if own[k] is not None else gt[gi], vs[k])
             if units is not None and i < len(units):
                 u = _clean_name(units[i])
                 if u and num(u) is None:
                     pf.units[name] = u
-    pf.groups = len(groups)
+    pf.groups = len(st["groups"])
+
+
+def _parse_wide(pf, header, sample, rest, tp, num, timecols="auto", progress=None, timeformat="auto", parallel=None):
+    st = _wide_setup(header, sample, timecols, timeformat)
+    if not st:
+        pf.error = "Keine Zeitstempel-Spalte erkannt"
+        return
+    res = parallel(st) if parallel else None          # None = nicht parallel möglich -> wie bisher
+    if res is None:
+        res = _wide_rows(itertools.chain(sample, rest), st, tp, num, progress)
+    _wide_finish(pf, st, res, num)
 
 
 class Curve:
@@ -710,9 +784,21 @@ class CsvFolderSource(DataSource):
         return paths
 
     def load(self, folder: str, recursive: bool = False, options: dict | None = None,
-             exclude: list | None = None, pattern: str = "", progress=None, cancel=None) -> dict:
+             exclude: list | None = None, pattern: str = "", progress=None, cancel=None, workers: int = 1) -> dict:
         """progress(dict) meldet Fortschritt: phase, pct (0..100), file, index, count.
-        cancel() -> True bricht das Laden ab (LoadCancelled); der bisherige Datenstand bleibt dann unverändert."""
+        cancel() -> True bricht das Laden ab (LoadCancelled); der bisherige Datenstand bleibt dann unverändert.
+        workers > 1: große Dateien auf so vielen Prozessorkernen lesen (siehe parallel.py)."""
+        import parallel as _par
+        restore = _par.lower_priority(thread_only=True)     # Einlesen mit niedriger Priorität
+        par = _par.ParallelReader(workers) if workers and workers > 1 else None
+        try:
+            return self._load(folder, recursive, options, exclude, pattern, progress, cancel, par)
+        finally:
+            if par is not None:
+                par.close()
+            restore()
+
+    def _load(self, folder, recursive, options, exclude, pattern, progress, cancel, par):
         folder = os.path.abspath(os.path.expanduser(folder))
         paths = self.list_files(folder, recursive)
         excl = set(exclude or [])
@@ -757,7 +843,7 @@ class CsvFolderSource(DataSource):
             else:
                 span = sizes.get(p, 0) / total_bytes * 92
                 pf = parse_file(p, options, (lambda f, b=base_pct, sp=span, r=rel, i=idx: report(
-                    {"phase": "read", "pct": b + sp * f, "file": r, "index": i + 1, "count": len(paths)})))
+                    {"phase": "read", "pct": b + sp * f, "file": r, "index": i + 1, "count": len(paths)})), par=par)
                 self._cache[p] = (st.st_mtime, st.st_size, okey, pf)
             parsed.append(pf)
             info.update({"rows": pf.rows, "skipped": pf.skipped, "curves": len(pf.curves), "encoding": pf.encoding,

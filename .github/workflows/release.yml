@@ -24,7 +24,7 @@ jobs:
       - name: EXE bauen
         run: |
           python -m pip install "pyinstaller>=6,<7"
-          pyinstaller --noconfirm --clean --onedir --windowed --name SeriesTrace --icon web\icon.ico --version-file version_info.txt --add-data "web;web" app.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name SeriesTrace --icon web\icon.ico --version-file version_info.txt --add-data "web;web" --hidden-import parallel app.py
       - name: Paket zusammenstellen
         shell: pwsh
         run: |

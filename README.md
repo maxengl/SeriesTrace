@@ -42,7 +42,8 @@ der Startpunkt im Ordnerdialog). Das Laden lässt sich jederzeit mit **Abbrechen
 Stand bleibt dann erhalten. Beim Schließen des Fensters beendet sich auch der Hintergrundprozess.
 
 **Was SeriesTrace auf dem Rechner ablegt:** keine Installation und **keine Registry-Einträge**. Geschrieben wird nur
-- `%APPDATA%\SeriesTrace\settings.json` – Einstellungen (Farben, Filter, Importeinstellungen je Ordner …),
+- `%APPDATA%\SeriesTrace\settings.json` – Einstellungen (Farben, Filter, Importeinstellungen je Ordner,
+  Leistung …),
 - `%APPDATA%\SeriesTrace\browser-profile\` – eigenes Profil für das App-Fenster von Edge/Chrome,
 - kurzzeitig Dateien im Temp-Ordner beim Erzeugen eines PDF-Berichts (werden danach gelöscht),
 - sowie Exporte/Berichte/Arbeitsstände an den selbst gewählten Orten.
@@ -84,8 +85,25 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`
 - **Gemeinsame Zeitachsen:** Kurven mit gleichen Zeitstempeln teilen sich eine einzige Zeitachse – innerhalb einer
   Datei (`Zeit;A;B;C`) und über mehrere Dateien hinweg. Kurven mit anderen Zeitpunkten behalten ihre eigene;
   Daten werden dabei nie verändert oder aufgefüllt.
-- Richtwerte: 225 MB / 9 Mio. Zeilen in ca. 25 s; 10 Tagesdateien mit je 10 Messwerten (8,6 Mio. Werte) mit ca. 180 MB
-  Arbeitsspeicher.
+- Zeitstempel in den üblichen festen Formaten (`TT.MM.JJJJ hh:mm:ss`, `JJJJ-MM-TT hh:mm:ss`) werden über einen
+  Schnellweg gelesen; gleiche Zeitstempel in mehreren Zeitspalten einer Zeile werden nur einmal umgerechnet.
+- Das Einlesen läuft mit **niedriger Priorität** – andere Programme auf dem Rechner haben Vorrang.
+- Richtwert: 2 Mio. Zeilen mit zwei Zeit-/Wertpaaren (UTF-16) in ca. 5 s auf einem Kern; 10 Tagesdateien mit je
+  10 Messwerten (8,6 Mio. Werte) mit ca. 180 MB Arbeitsspeicher.
+
+### Mehrere Prozessorkerne (optional)
+Unter **Einstellungen** (Zahnrad oben rechts) lässt sich das Einlesen auf mehrere Kerne verteilen – **standardmäßig
+aus**. Große Dateien (ab 16 MB) werden dann an Zeilengrenzen in Blöcke geteilt und von Hilfsprozessen gleichzeitig
+gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern.
+- **Anzahl Kerne:** leer = automatisch die Hälfte der Kerne; eine eingegebene Zahl wird so begrenzt, dass immer
+  mindestens ein Kern frei bleibt. Der Dialog zeigt die Kerne des Rechners, den freien Arbeitsspeicher und wie viele
+  Kerne tatsächlich genutzt werden.
+- Hilfsprozesse laufen mit niedriger Priorität und nur während des Ladens; danach werden sie beendet.
+- Reicht der freie Arbeitsspeicher nicht, oder lässt sich eine Datei nicht sicher aufteilen (z. B. Zeilenumbrüche in
+  Anführungszeichen, UTF-32), wird automatisch auf einem Kern gelesen. In **Dateien & Import** steht beim Format,
+  wie die Datei gelesen wurde (z. B. „parallel gelesen (4 Prozesse)“).
+- Die Hilfsprozesse sind dieselbe `SeriesTrace.exe` mit den Rechten des Benutzers – keine Netzwerkverbindung, keine
+  Administratorrechte. Manche Virenscanner werten neue Prozesse einer unsignierten EXE als auffällig.
 
 ### Diagramm
 - Kompakte Werkzeugleiste in einer Zeile: Zoom-Rahmen / Verschieben, Zoom begrenzt auf **XY, X oder Y**, Zurück,
@@ -140,7 +158,7 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`
 ---
 
 ## EXE erstellen
-**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.1.0 && git push origin v3.1.0`. GitHub Actions testet,
+**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.2.0 && git push origin v3.2.0`. GitHub Actions testet,
 baut die EXE und legt ein Release mit ZIP-Datei an (`.github/workflows/release.yml`).
 
 **Lokal:**
@@ -168,6 +186,7 @@ Hinweise zum Mitwirken: `CONTRIBUTING.md`, Änderungen: `CHANGELOG.md`, Sicherhe
 
 ```
 app.py              lokaler HTTP-Server, Datei-Dialoge (tkinter), PDF-Druck, App-Fenster
+parallel.py         optionales Einlesen auf mehreren Kernen (Blockaufteilung, Hilfsprozesse, Priorität)
 csvdata.py          Datenquelle CSV-Ordner: Kodierung, Formaterkennung, Zeitstempel-Parser, zeilenweises
                     Einlesen, Zusammenführen, gemeinsame Zeitachsen
 web/index.html      Oberfläche, web/style.css Gestaltung

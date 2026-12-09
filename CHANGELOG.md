@@ -1,5 +1,17 @@
 # Änderungen
 
+## 3.2.0 – 2026-12-09
+
+- **Schnelleres Einlesen:** Zeitstempel in festen Formaten werden direkt an festen Stellen gelesen (Datum je Tag nur
+  einmal berechnet), gleiche Zeitstempel mehrerer Zeitspalten einer Zeile nur einmal umgerechnet – etwa 2,5-mal
+  schneller auf einem Kern (gemessen: 2 Mio. Zeilen UTF-16 von 13 s auf ca. 5 s)
+- Einlesen mit **niedriger Priorität**, damit andere Programme Vorrang haben
+- **Optional mehrere Prozessorkerne** (Einstellungen → Leistung, standardmäßig aus): große Dateien werden in Blöcke
+  geteilt und parallel gelesen; Anzahl Kerne einstellbar (Standard: Hälfte, immer mindestens ein Kern frei),
+  Anzeige der tatsächlich genutzten Kerne und des freien Arbeitsspeichers; Rückfall auf einen Kern bei wenig
+  Speicher oder nicht teilbaren Dateien; Abbrechen beendet auch die Hilfsprozesse
+- Neues Einstellungsfenster (Zahnrad in der Kopfzeile)
+
 ## 3.1.0 – 2026-12-09
 
 - **Laden abbrechen:** Schaltfläche „Abbrechen“ (oder Esc) in der Ladeanzeige; der bisherige Stand bleibt erhalten

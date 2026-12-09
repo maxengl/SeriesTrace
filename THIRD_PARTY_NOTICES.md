@@ -1,6 +1,6 @@
 # Third-Party-Komponenten / OSS-Übersicht
 
-Produkt: SeriesTrace – Stand: Version 3.1.0
+Produkt: SeriesTrace – Stand: Version 3.2.0
 
 ## 1. Eigener Quellcode
 

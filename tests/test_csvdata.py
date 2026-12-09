@@ -307,5 +307,65 @@ class FolderTest(unittest.TestCase):
         self.assertTrue(all(0 <= d["pct"] <= 100 for d in seen))
 
 
+class ParallelTest(unittest.TestCase):
+    """Paralleles Einlesen muss exakt dasselbe Ergebnis liefern wie das Einlesen auf einem Kern."""
+
+    @classmethod
+    def setUpClass(cls):
+        import parallel
+        cls.parallel = parallel
+        cls._old = (parallel.MIN_FILE_BYTES, parallel.MIN_BLOCK_BYTES)
+        parallel.MIN_FILE_BYTES, parallel.MIN_BLOCK_BYTES = 0, 1          # auch kleine Testdateien aufteilen
+        cls.par = parallel.ParallelReader(3)
+        cls.tmp = tempfile.TemporaryDirectory()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.par.close()
+        cls.parallel.MIN_FILE_BYTES, cls.parallel.MIN_BLOCK_BYTES = cls._old
+        cls.tmp.cleanup()
+
+    def same(self, name, text, encoding="utf-8", newline="\n", options=None):
+        p = os.path.join(self.tmp.name, name)
+        with open(p, "w", encoding=encoding, newline=newline) as fh:
+            fh.write(text)
+        a = parse_file(p, options)
+        b = parse_file(p, options, progress=lambda _f: None, par=self.par)
+        self.assertIn("parallel gelesen", b.fmt)
+        self.assertEqual(list(a.curves), list(b.curves))
+        for k in a.curves:
+            self.assertEqual(list(a.curves[k][0]), list(b.curves[k][0]), k)
+            self.assertEqual(list(a.curves[k][1]), list(b.curves[k][1]), k)
+        self.assertEqual((a.rows, a.skipped, a.units), (b.rows, b.skipped, b.units))
+
+    @staticmethod
+    def rows(n, fmt):
+        return "".join(fmt(i, f"{i // 3600 % 24:02d}:{i // 60 % 60:02d}:{i % 60:02d}") for i in range(n))
+
+    def test_gaps_units_and_two_time_columns(self):
+        body = self.rows(3000, lambda i, hms: f"01.12.2026 {hms};{'' if i % 7 == 0 else i};"
+                                              f"01.12.2026 {hms};{i * 2 if i % 500 else ''}\n")
+        self.same("a.csv", "Zeit A;Wert A;Zeit B;Wert B\n;bar;;°C\n" + body)
+
+    def test_utf16_crlf_and_skip(self):
+        body = self.rows(2500, lambda i, hms: f"2026-12-01 {hms};{i},5;{-i}\n")
+        self.same("b.csv", "Export vom 01.12.2026\nZeit;Druck;Fluss\n" + body, encoding="utf-16",
+                  newline="\r\n", options={"skip": 1})
+
+    def test_quoted_newlines_fall_back(self):
+        body = self.rows(2500, lambda i, hms: f'01.12.2026 {hms};{i};"Text\nmit Umbruch"\n')
+        p = os.path.join(self.tmp.name, "q.csv")
+        with open(p, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("Zeit;A;Notiz\n" + body)
+        a = parse_file(p)
+        b = parse_file(p, progress=lambda _f: None, par=self.par)
+        self.assertIn("auf einem Kern", b.fmt)
+        self.assertEqual(list(a.curves["A"][1]), list(b.curves["A"][1]))
+
+    def test_headerless_cp1252(self):
+        body = self.rows(2500, lambda i, hms: f"01.12.2026;{hms};{i % 13}\n")
+        self.same("c.csv", body, encoding="cp1252")
+
+
 if __name__ == "__main__":
     unittest.main()

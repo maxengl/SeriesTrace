@@ -42,7 +42,7 @@ async function openFolder(folder) {
   poll();
   try {
     const fc = folderCfg(folder);
-    const res = await api('/api/open', { folder, recursive, options: fc.options, exclude: fc.exclude, pattern: fc.pattern })
+    const res = await api('/api/open', { folder, recursive, options: fc.options, exclude: fc.exclude, pattern: fc.pattern, perf: S.settings.perf || null })
       .finally(() => { polling = false; });
     if (res.cancelled || cancelled) { onLoadCancelled(); return; }
 
@@ -141,6 +141,47 @@ function onLoadCancelled() {
   setStatus(S.curves.length ? 'Laden abgebrochen – der bisherige Stand wird weiter angezeigt.' : 'Laden abgebrochen.');
   toast('Laden abgebrochen', S.curves.length ? 'Der bisherige Stand bleibt erhalten.' : '');
 }
+
+/* ------------------------------------------------------------------ Einstellungen (Leistung) */
+let SYS = { cores: 1, memAvailable: null };
+const effectiveCores = (req) => {
+  const lim = Math.max(1, SYS.cores - 1);
+  const n = parseInt(req, 10) > 0 ? parseInt(req, 10) : Math.max(1, Math.floor(SYS.cores / 2));
+  return Math.max(1, Math.min(n, lim));
+};
+function updateSetInfo() {
+  const on = $('setPar').checked, req = $('setCores').value.trim();
+  $('setCores').disabled = !on;
+  $('setCores').max = SYS.cores;
+  const mem = SYS.memAvailable ? ` · freier Arbeitsspeicher <b>${(SYS.memAvailable / 2 ** 30).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB</b>` : '';
+  let used;
+  if (!on) used = 'Genutzt wird: <b>1 Kern</b> (mehrere Kerne aus)';
+  else {
+    const n = effectiveCores(req), capped = parseInt(req, 10) > n;
+    used = `Genutzt werden: <b>${n} ${n === 1 ? 'Kern' : 'Kerne'}</b>`
+      + (!req ? ' (automatisch: Hälfte)' : capped ? ` (begrenzt – mindestens ein Kern bleibt frei)` : '')
+      + (n < 2 ? ' – bei nur einem nutzbaren Kern wird wie bisher gelesen' : '');
+  }
+  $('setInfo').innerHTML = `Dieser Rechner: <b>${SYS.cores} ${SYS.cores === 1 ? 'Kern' : 'Kerne'}</b>${mem}<br>${used}`;
+}
+async function openSettings() {
+  try { SYS = (await api('/api/info')).system || SYS; } catch (e) { /* letzte bekannte Werte */ }
+  const p = S.settings.perf || {};
+  $('setPar').checked = !!p.parallel;
+  $('setCores').value = p.cores || '';
+  updateSetInfo();
+  $('setDlg').showModal();
+}
+$('btnSettings').onclick = openSettings;
+$('setPar').onchange = updateSetInfo;
+$('setCores').oninput = updateSetInfo;
+$('setDlg').addEventListener('close', () => {
+  if ($('setDlg').returnValue !== 'ok') return;
+  const c = parseInt($('setCores').value, 10);
+  S.settings.perf = { parallel: $('setPar').checked, cores: c > 0 ? c : null };
+  saveSettings();
+  setStatus(S.settings.perf.parallel ? `Mehrere Kerne: ${effectiveCores(S.settings.perf.cores)} – gilt ab dem nächsten Laden.` : 'Einlesen auf einem Kern.');
+});
 
 /* ------------------------------------------------------------------ Bereichsanalyse */
 function toggleAnalysis(on = !S.ana.on) {
@@ -628,7 +669,7 @@ document.body.classList.add('no-data');
 
 (async () => {
   try { S.settings = Object.assign(S.settings, await api('/api/settings')); } catch (e) { /* Standardwerte */ }
-  api('/api/info').then((i) => { $('version').textContent = `${i.name} ${i.version}`; }).catch(() => {});
+  api('/api/info').then((i) => { $('version').textContent = `${i.name} ${i.version}`; if (i.system) SYS = i.system; }).catch(() => {});
   S.settings.colors = S.settings.colors || {};
   S.settings.curveCfg = S.settings.curveCfg || {};
   S.axisMode = S.settings.axisMode || 'individual';

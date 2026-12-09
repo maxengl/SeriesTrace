@@ -19,7 +19,7 @@ jobs:
       - name: Python-Tests (Einlesen der CSV-Dateien)
         run: python -m unittest discover -s tests -v
       - name: Syntaxprüfung Python
-        run: python -m py_compile app.py csvdata.py
+        run: python -m py_compile app.py csvdata.py parallel.py
       - uses: actions/setup-node@v6
         with: { node-version: '20' }
       - name: Syntaxprüfung JavaScript + Formel-Tests

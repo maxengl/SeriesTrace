@@ -27,10 +27,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import parallel
 from csvdata import CsvFolderSource, LoadCancelled, preview_file
 
 APP_NAME = "SeriesTrace"
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")
@@ -192,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/progress":
             return self._json(PROGRESS)
         if p == "/api/info":
-            return self._json({"name": APP_NAME, "version": VERSION})
+            return self._json({"name": APP_NAME, "version": VERSION, "system": parallel.info()})
         if p == "/api/series":
             q = parse_qs(url.query)
             try:
@@ -250,7 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                 with STORE_LOCK:
                     res = STORE.load(folder, bool(body.get("recursive")), body.get("options") or {},
                                      body.get("exclude") or [], body.get("pattern") or "",
-                                     progress=PROGRESS.update, cancel=CANCEL.is_set)
+                                     progress=PROGRESS.update, cancel=CANCEL.is_set,
+                                     workers=_workers(body.get("perf")))
             except LoadCancelled:
                 PROGRESS["active"] = False
                 return self._json({"cancelled": True})
@@ -395,6 +397,14 @@ def _watchdog(proc: subprocess.Popen | None):
         srv.shutdown()
 
 
+def _workers(perf) -> int:
+    """Einstellung „Mehrere Kerne nutzen“ -> Anzahl Hilfsprozesse (1 = aus, Standard)."""
+    perf = perf if isinstance(perf, dict) else {}
+    if not perf.get("parallel"):
+        return 1
+    return parallel.effective_workers(perf.get("cores"))
+
+
 def main():
     ap = argparse.ArgumentParser(description=APP_NAME)
     ap.add_argument("--folder", help="CSV-Ordner direkt öffnen")
@@ -426,4 +436,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()      # nötig für Hilfsprozesse in der EXE (PyInstaller)
     main()
