@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlparse
 from csvdata import CsvFolderSource, preview_file
 
 APP_NAME = "SeriesTrace"
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")

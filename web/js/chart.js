@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* SeriesTrace – Diagramm: Zeichnen, Zoom, Verschieben, Lineale */
+/* SeriesTrace – Diagramm: Zeichnen, Zoom, Verschieben, Lineal (Mauszeiger) und Bereichslineale */
 'use strict';
 
 // Kurvenfarben: 8 gut unterscheidbare Grundfarben, danach dunklere Varianten
@@ -16,7 +16,8 @@ const S = {
   axisMode: 'individual', activeId: null,
   opt: { gaps: true, step: false, points: false, raw: true, bands: true },
   tool: 'zoom', zoomAxis: 'x',
-  yFix: null,              // null = automatisch, sonst { common?:{min,max}, [id]:{min,max} }
+  yMode: 'auto',           // Y-Skalierung: auto (sichtbarer Ausschnitt) | full (Gesamtbereich) | fixed (eingegebene Werte)
+  yFix: null,              // manueller Y-Zoom: null = aus, sonst { common?:{min,max}, [id]:{min,max} }
   hist: [], lastHistPush: 0,
   hoverX: null, hoverY: null, pinT: null,
   ana: { on: false, a: 0, b: 0 },
@@ -83,19 +84,41 @@ function axisCurve() {
   return vis.find((c) => c.id === S.activeId) || vis[0] || null;
 }
 
-/** Y-Bereiche aller sichtbaren Kurven bestimmen (automatisch oder fixiert) */
+/** Min/Max über alle Daten einer Kurve (zwischengespeichert, solange sich die Werte nicht ändern) */
+function fullExtent(c) {
+  const withRaw = !!(c.vf && S.opt.raw), src = dv(c);
+  if (c._fx && c._fx.src === src && c._fx.raw === withRaw) return c._fx.r;
+  let [lo, hi] = extent(c.t, src, -Infinity, Infinity);
+  if (withRaw) { const [a, b] = extent(c.t, c.v, -Infinity, Infinity); lo = Math.min(lo, a); hi = Math.max(hi, b); }
+  c._fx = { src, raw: withRaw, r: [lo, hi] };
+  return c._fx.r;
+}
+/** Feste Werte anwenden: leere Felder (null) bleiben beim automatisch bestimmten Wert */
+function applyFixed(r, f) {
+  if (!f) return r;
+  const min = f.min != null ? f.min : r.min, max = f.max != null ? f.max : r.max;
+  return min < max ? { min, max } : r;
+}
+
+/** Y-Bereiche aller sichtbaren Kurven bestimmen (gewählte Y-Skalierung, ggf. manueller Y-Zoom) */
 function computeY() {
-  const vis = visCurves(), { t0, t1 } = S.view;
+  const vis = visCurves(), { t0, t1 } = S.view, yr = S.settings.yRanges || {};
   for (const c of vis) {
-    let [lo, hi] = extent(c.t, dv(c), t0, t1);
-    if (c.vf && S.opt.raw) { const [a, b] = extent(c.t, c.v, t0, t1); lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    let lo, hi;
+    if (S.yMode === 'full') [lo, hi] = fullExtent(c);
+    else {
+      [lo, hi] = extent(c.t, dv(c), t0, t1);
+      if (c.vf && S.opt.raw) { const [a, b] = extent(c.t, c.v, t0, t1); lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    }
     c._auto = [lo, hi];
     c._y = padRange(lo, hi);
+    if (S.yMode === 'fixed' && S.axisMode !== 'common') c._y = applyFixed(c._y, yr[c.name]);
   }
   if (S.axisMode === 'common') {
     let lo = Infinity, hi = -Infinity;
     for (const c of vis) { lo = Math.min(lo, c._auto[0]); hi = Math.max(hi, c._auto[1]); }
     let r = padRange(lo, hi);
+    if (S.yMode === 'fixed') r = applyFixed(r, yr.__common);
     if (S.yFix && S.yFix.common) r = S.yFix.common;
     S._commonY = r;
     for (const c of vis) c._y = r;
@@ -157,6 +180,7 @@ function drawBase() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+  if (typeof navSchedule === 'function') navSchedule();       // Übersichtsleiste mitführen
   if (!S.view || !S.curves.length) return;
 
   const vis = visCurves();
@@ -179,10 +203,16 @@ function drawBase() {
     ctx.textAlign = 'left'; ctx.fillStyle = '#111';
     ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
     let label = S.axisMode === 'common' ? 'Gemeinsame Y-Achse' : `Y-Achse: ${ac.name}${ac.unit ? ' [' + ac.unit + ']' : ''}`;
-    if (S.yFix) label += '   (Y gezoomt – Doppelklick oder „Y automatisch“ setzt zurück)';
+    if (S.yFix) label += '   (Y gezoomt – Doppelklick oder „Y-Zoom zurücksetzen“ setzt zurück)';
+    else if (S.yMode === 'full') label += '   · Y: Gesamtbereich';
+    else if (S.yMode === 'fixed') label += '   · Y: feste Werte';
     ctx.fillText(label, P.x, 12);
     ctx.font = '11px "Segoe UI", system-ui, sans-serif';
   }
+  // angezeigter Zeitraum oben rechts – bleibt auch im Vollbild und im exportierten Bild sichtbar
+  ctx.textAlign = 'right'; ctx.fillStyle = '#666'; ctx.textBaseline = 'middle';
+  const noMs = (t) => fmtDT(t).replace(/,\d+$/, '');
+  ctx.fillText(`${noMs(S.view.t0)} – ${noMs(S.view.t1)}`, P.x + P.w, 12);
 
   // Zeitachse
   const ticks = timeTicks(S.view.t0, S.view.t1, P.w);
@@ -205,7 +235,7 @@ function drawBase() {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const order = [...vis.filter((c) => c !== ac), ...(ac ? [ac] : [])];   // aktive Kurve oben
 
-  // 1) Hervorhebungs-Bänder hinter allen Kurven
+  // 1) Ereignis-Bänder hinter allen Kurven
   for (const c of order) {
     const hl = c.hlRes;
     if (!hl || !hl.events.length) continue;
@@ -249,7 +279,7 @@ function drawBase() {
     }
     ctx.strokeStyle = c.color; ctx.lineWidth = active ? 2.2 : 1.6;
     const cnt = drawSeries(ctx, c.t, dv(c), c._y, gap, -Infinity, Infinity, S.opt.step);
-    // Ereignis-Abschnitte in Hervorhebungsfarbe
+    // Ereignis-Abschnitte in der Farbe der Ereignisregel
     const hl = c.hlRes;
     if (hl && hl.events.length) {
       ctx.strokeStyle = c.cfg.hl.color || '#d40000'; ctx.lineWidth = active ? 2.8 : 2.2;
@@ -311,11 +341,13 @@ function timeTicks(t0, t1, pw) {
 }
 
 /* ------------------------------------------------------------------ Overlay */
+/** Lineal folgt der Maus; ohne Maus über dem Diagramm wird eine gesetzte Markierung (z. B. aus der Ereignisliste) gezeigt */
 function rulerT() {
-  if (S.pinT != null) return S.pinT;
   if (S.hoverX != null && S.view && S.hoverX >= S.plot.x && S.hoverX <= S.plot.x + S.plot.w && !S.drag) return snapT(tOfX(S.hoverX));
+  if (S.pinT != null) return S.pinT;
   return null;
 }
+const isMark = () => S.pinT != null && !(S.hoverX != null && S.hoverX >= S.plot.x && S.hoverX <= S.plot.x + S.plot.w && !S.drag);
 
 function valueAt(c, t, vals = dv(c)) {
   if (!c.t || !c.n) return null;
@@ -358,8 +390,8 @@ function drawOver() {
   const t = rulerT();
   if (t != null && xOf(t) >= P.x - 0.5 && xOf(t) <= P.x + P.w + 0.5) {
     const x = Math.round(xOf(t)) + 0.5;
-    ctx.strokeStyle = S.pinT != null ? '#111' : '#444'; ctx.lineWidth = 1;
-    ctx.setLineDash(S.pinT != null ? [] : [4, 3]);
+    ctx.strokeStyle = isMark() ? '#111' : '#444'; ctx.lineWidth = 1;
+    ctx.setLineDash(isMark() ? [] : [4, 3]);
     ctx.beginPath(); ctx.moveTo(x, P.y); ctx.lineTo(x, P.y + P.h); ctx.stroke();
     ctx.setLineDash([]);
     for (const c of S.curves) {
@@ -371,7 +403,7 @@ function drawOver() {
       ctx.beginPath(); ctx.arc(xOf(val.t), y, 4, 0, Math.PI * 2);
       ctx.fillStyle = c.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     }
-    timeBadge(ctx, x, t, S.pinT != null ? '#111' : '#444');
+    timeBadge(ctx, x, t, isMark() ? '#111' : '#444');
   }
 
   // Zoom-Rahmen
@@ -409,8 +441,7 @@ function sourceFile(c, t) {
 /* Tooltip + Legendenwerte */
 function updateRulerUI() {
   const t = rulerT(), tip = $('tooltip');
-  $('rulerTime').textContent = t != null ? `Lineal: ${fmtDT(t)}${S.pinT != null ? ' (fixiert)' : ''}` : '';
-  $('tbRuler').classList.toggle('on', S.pinT != null);
+  $('rulerTime').textContent = t != null ? `${isMark() ? 'Markierung' : 'Lineal'}: ${fmtDT(t)}` : '';
   for (const c of S.curves) {
     const ref = S.rowRefs.get(c.id);
     if (!ref) continue;
@@ -480,9 +511,8 @@ function updateRangeUI() {
   if (S.view) {
     if (ae !== $('viewFrom')) $('viewFrom').value = toInput(S.view.t0);
     if (ae !== $('viewTo')) $('viewTo').value = toInput(S.view.t1);
-    $('viewDur').textContent = fmtDur(S.view.t1 - S.view.t0);
-  } else { $('viewFrom').value = ''; $('viewTo').value = ''; $('viewDur').textContent = ''; }
-  $('dataRange').textContent = S.full ? `Daten gesamt: ${fmtDT(S.full.t0)} – ${fmtDT(S.full.t1)} (${fmtDur(S.full.t1 - S.full.t0)})` : '';
+  } else { $('viewFrom').value = ''; $('viewTo').value = ''; }
+  $('dataRange').innerHTML = S.full ? `Daten gesamt (${fmtDur(S.full.t1 - S.full.t0)}):<br>${fmtDT(S.full.t0)} – ${fmtDT(S.full.t1)}` : 'Noch keine Daten geladen';
 }
 
 /** Y-Bereiche mit Funktion transformieren (für Y-Zoom/Y-Verschieben) */
@@ -558,7 +588,7 @@ cOver.addEventListener('pointerup', (e) => {
   if (!dr) return;
   const P = S.plot;
   if ((dr.mode === 'pan' || dr.mode === 'box') && !dr.moved) {
-    if (inPlot(e.offsetX, e.offsetY)) S.pinT = S.pinT != null ? null : snapT(tOfX(e.offsetX));
+    S.pinT = null;                                   // einfacher Klick: Markierung entfernen
   } else if (dr.mode === 'box') {
     const ax = S.zoomAxis;
     const xa = Math.min(dr.x0, dr.x1), xb = Math.max(dr.x0, dr.x1), ya = Math.min(dr.y0, dr.y1), yb = Math.max(dr.y0, dr.y1);

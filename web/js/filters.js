@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* SeriesTrace – Signalfilter und Hervorhebungs-Regeln (reine Rechenfunktionen)
+/* SeriesTrace – Signalfilter und Ereignis-Regeln (reine Rechenfunktionen)
  *
  * Alle Funktionen arbeiten auf Float64Array t (ms) und v und liefern neue Arrays.
  * Das Originalsignal bleibt immer unverändert erhalten.
@@ -127,7 +127,7 @@ const Filters = (() => {
     return v;
   }
 
-  /* ------------------------------------------------------------- Hervorhebung */
+  /* ------------------------------------------------------------- Ereignisse */
 
   /** Referenzwerte (Array) für Abweichungs-Regel */
   function reference(c, vals, rule, curves) {

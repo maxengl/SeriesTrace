@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* SeriesTrace – Detailanalyse (Seitenleiste) und Kurven-Einstellungen (Filter, Hervorhebung) */
+/* SeriesTrace – Analyse (Seitenleiste) und Kurven-Dialoge (Filter bzw. Ereignisse) */
 'use strict';
 
 /* ================================================================== Kurven-Konfiguration */
@@ -22,7 +22,7 @@ function mergeCfg(saved) {
 const hasFilter = (c) => !!c.vf;
 const hasHl = (c) => c.cfg && c.cfg.hl.type !== 'none';
 
-/** Filter + Hervorhebungen neu berechnen */
+/** Filter + Ereignisse neu berechnen */
 function recomputeCurve(c) {
   const t0 = performance.now();
   c.vf = Filters.apply(c, c.cfg.filter);
@@ -61,11 +61,12 @@ function openCurveDlg(id, focus) {
   CD.id = c.id;
   $('cdCurve').innerHTML = S.curves.map((x) => `<option value="${x.id}">${esc(x.name)}${x.unit ? ' [' + esc(x.unit) + ']' : ''}</option>`).join('');
   loadCurveDlg(c);
-  const dlg = $('curveDlg');
+  // Filter und Ereignisse sind getrennte Dialoge (gleiches Fenster, jeweils nur ein Bereich sichtbar)
+  const dlg = $('curveDlg'), mode = focus === 'hl' ? 'hl' : 'filter';
+  dlg.dataset.mode = mode;
+  $('cdTitle').textContent = mode === 'hl' ? 'Ereignisse' : 'Filter';
   if (!dlg.open) dlg.show();          // nicht modal: Diagramm bleibt bedienbar (Live-Vorschau)
-  const box = focus === 'hl' ? $('cdHlBox') : $('cdFilterBox');
-  box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 700);
-  (focus === 'hl' ? $('cdHlType') : $('cdSmType')).focus();
+  (mode === 'hl' ? $('cdHlType') : $('cdSmType')).focus();
 }
 
 function loadCurveDlg(c) {
@@ -173,15 +174,18 @@ $('curveDlg').addEventListener('change', (e) => {
 });
 $('cdReset').onclick = () => {
   const c = S.curves.find((x) => x.id === CD.id);
-  c.cfg = defaultCfg();
-  delete S.settings.curveCfg[c.name];
+  const d = defaultCfg();
+  if ($('curveDlg').dataset.mode === 'hl') c.cfg = { ...c.cfg, hl: d.hl };   // nur den Teil dieses Dialogs
+  else c.cfg = { ...c.cfg, filter: d.filter };
+  if (JSON.stringify(c.cfg) === JSON.stringify(d)) delete S.settings.curveCfg[c.name];
+  else S.settings.curveCfg[c.name] = c.cfg;
   saveSettings();
   recomputeCurve(c);
   afterCurveChange();
   loadCurveDlg(c);
 };
 
-/* ================================================================== Detailanalyse */
+/* ================================================================== Analyse (Seitenleiste) */
 const DT = { open: false, tab: 'kpi', id: null, timer: 0 };
 
 function openDetail(id) {
@@ -269,7 +273,7 @@ function renderKpi(c, st, sorted, lo, hi, a, b) {
   if (c.hlRes) {
     const evs = c.hlRes.events.filter((e) => e.t1 >= a && e.t0 <= b);
     const tot = evs.reduce((s, e) => s + Math.min(e.t1 + (c.dt || 0), b) - Math.max(e.t0, a), 0);
-    rows.push(['Hervorhebungen', `${evs.length} Ereignis(se), ${fmtDur(tot)} (${(tot / (b - a) * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} % der Zeit)`]);
+    rows.push(['Ereignisse', `${evs.length} Ereignis(se), ${fmtDur(tot)} (${(tot / (b - a) * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} % der Zeit)`]);
   }
   $('dKpi').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
 }
@@ -326,30 +330,43 @@ function renderHist(c, st, sorted, cv = $('dHist'), wO = 0, hO = 260, silent = f
   if (!silent) $('dHistInfo').textContent = `${nb} Klassen à ${fmtNum(step)}${c.unit ? ' ' + c.unit : ''} · durchgezogen: Mittelwert ${fmtNum(st.mean)}, gestrichelt: Median ${fmtNum(st.median)} · ${n.toLocaleString('de-DE')} Werte`;
 }
 
-/** Dauerlinie, zeitgewichtet: jeder Wert zählt so lange, bis der nächste kommt */
-function durationData(c, a, b) {
-  const t = c.t, v = dv(c), lo = lb(t, a), hi = ub(t, b), n = hi - lo;
-  if (n <= 0) return null;
-  const gap = c.dt ? c.dt * 10 : Infinity, hold = c.dt || 1;
-  const idx = new Uint32Array(n), w = new Float64Array(n);
+/** Dauerlinie, zeitgewichtet: jeder Wert zählt so lange, bis der nächste kommt.
+ *  Statt alle Werte zu sortieren (langsam und speicherhungrig bei Millionen Werten) werden die Zeitanteile
+ *  in feine Werteklassen einsortiert – Aufwand O(n), Darstellung pixelgenau. Ungültige Werte (NaN/∞) zählen nicht. */
+function durationData(c, a, b, nb = 4096) {
+  const t = c.t, v = dv(c), lo = lb(t, a), hi = ub(t, b);
+  if (hi - lo <= 0) return null;
+  let vmin = Infinity, vmax = -Infinity;
+  for (let i = lo; i < hi; i++) { const x = v[i]; if (x < vmin) vmin = x; if (x > vmax) vmax = x; }   // NaN fällt hier heraus
+  if (!(vmin <= vmax) || !isFinite(vmin) || !isFinite(vmax)) return null;
+  const gap = c.dt ? c.dt * 10 : Infinity, hold = c.dt || 1, span = vmax - vmin;
+  if (span === 0) nb = 1;
+  const w = new Float64Array(nb), bmin = new Float64Array(nb).fill(Infinity), bmax = new Float64Array(nb).fill(-Infinity);
+  const k0 = span > 0 ? (nb - 1e-9) / span : 0;
   let tot = 0;
-  for (let k = 0; k < n; k++) {
-    const i = lo + k;
+  for (let i = lo; i < hi; i++) {
+    const x = v[i];
+    if (!(x >= vmin && x <= vmax)) continue;           // NaN / ±∞
     let d = i + 1 < c.n ? Math.min(t[i + 1], b) - t[i] : hold;
     if (d > gap || d <= 0) d = hold;
-    idx[k] = i; w[k] = d; tot += d;
+    const k = Math.min(nb - 1, ((x - vmin) * k0) | 0);
+    w[k] += d; tot += d;
+    if (x < bmin[k]) bmin[k] = x; if (x > bmax[k]) bmax[k] = x;
   }
-  idx.sort((x, y) => v[y] - v[x]);
-  return { idx, w, tot, v, lo };
+  if (!(tot > 0)) return null;
+  return { w, bmin, bmax, tot, vmin, vmax };
 }
 
 function renderDuration(c, a, b, cv = $('dDur'), wO = 0, hO = 260) {
   const { ctx, w, h } = prepCanvas(cv, hO, wO);
   const dd = durationData(c, a, b);
-  if (!dd) return;
-  const { idx, w: wt, tot, v, lo } = dd;
   const L = 52, R = 12, T = 10, B = 30, pw = w - L - R, ph = h - T - B;
-  const vmin = v[idx[idx.length - 1]], vmax = v[idx[0]];
+  if (!dd) {
+    ctx.fillStyle = '#888'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Keine gültigen Werte im gewählten Bereich', L + pw / 2, T + ph / 2);
+    return;
+  }
+  const { w: wt, bmin, bmax, tot, vmin, vmax } = dd;
   const r = padRange(vmin, vmax);
   const yv = (val) => T + (1 - (val - r.min) / (r.max - r.min)) * ph;
   ctx.strokeStyle = '#ececec'; ctx.fillStyle = '#666'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
@@ -364,13 +381,14 @@ function renderDuration(c, a, b, cv = $('dDur'), wO = 0, hO = 260) {
     ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, T); ctx.lineTo(Math.round(x) + 0.5, T + ph); ctx.stroke();
     ctx.fillText(p + ' %', x, T + ph + 6);
   }
-  ctx.strokeStyle = c.color; ctx.lineWidth = 2; ctx.beginPath();
-  let acc = 0, lastX = -1;
-  for (let k = 0; k < idx.length; k++) {
-    const i = idx[k], x = L + acc / tot * pw, y = yv(v[i]);
-    if (k === 0) ctx.moveTo(x, y); else if (x - lastX >= 0.5 || k === idx.length - 1) { ctx.lineTo(x, y); lastX = x; }
-    acc += wt[i - lo];
-    ctx.lineTo(L + acc / tot * pw, y);
+  ctx.strokeStyle = c.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+  let acc = 0, first = true;
+  for (let k = wt.length - 1; k >= 0; k--) {          // vom größten zum kleinsten Wert
+    if (!wt[k]) continue;
+    const x0 = L + acc / tot * pw; acc += wt[k];
+    const x1 = L + acc / tot * pw;
+    if (first) { ctx.moveTo(x0, yv(bmax[k])); first = false; } else ctx.lineTo(x0, yv(bmax[k]));
+    ctx.lineTo(x1, yv(bmin[k]));
   }
   ctx.stroke(); ctx.lineWidth = 1;
 }
@@ -477,7 +495,7 @@ function resampleDisplay(c, ts) {
 
 function renderEvents(c, a, b) {
   if (!c.hlRes) {
-    $('dEvSum').innerHTML = `<p class="muted">Für diese Kurve ist keine Hervorhebung eingerichtet.</p><button type="button" id="dEvSetup">Hervorhebung einrichten…</button>`;
+    $('dEvSum').innerHTML = `<p class="muted">Für diese Kurve ist keine Ereigniserkennung eingerichtet.</p><button type="button" id="dEvSetup">Ereignisse einrichten…</button>`;
     $('dEvSetup').onclick = () => openCurveDlg(c.id, 'hl');
     $('dEv').innerHTML = '';
     return;

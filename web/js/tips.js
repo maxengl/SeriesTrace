@@ -66,9 +66,9 @@ function toast(msg, sub) {
 const TOUR = [
   { title: 'Willkommen bei SeriesTrace', text: 'SeriesTrace zeigt Zeitreihen aus CSV-Dateien als Kurven an, wertet sie aus und exportiert Ergebnisse als CSV oder PDF-Bericht. Alles bleibt lokal auf diesem Rechner.', target: null },
   { title: '1 · Ordner wählen', text: 'Wählen Sie den Ordner mit Ihren CSV-Dateien. Kurven mit gleichem Namen werden über alle Dateien zusammengeführt. Mit „Aktualisieren“ werden neue oder geänderte Dateien eingelesen.', target: '#btnFolder' },
-  { title: '2 · Navigieren', text: 'Rahmen aufziehen zum Zoomen, mit X/Y die Zoomrichtung begrenzen. Mausrad zoomt, Doppelklick zeigt wieder alle Daten. Die Uhr wählt eine feste Zeitspanne.', target: '#chartTools .tgroup' },
-  { title: '3 · Analysieren', text: 'Lineal für Momentanwerte, Bereichsanalyse mit zwei Linealen, Hervorhebung von Grenzwertverletzungen, Filter gegen Rauschen, berechnete Kurven und die Detailanalyse.', target: '#grpAnalyse' },
-  { title: '4 · Legende', text: 'Unter dem Diagramm: Kurven ein-/ausblenden, Farbe ändern, über das Zahnrad Filter und Hervorhebungen einstellen. Klick auf einen Namen zeigt dessen Y-Achse.', target: '.legend' },
+  { title: '2 · Navigieren', text: 'Rahmen aufziehen zum Zoomen, mit X/Y die Zoomrichtung begrenzen. Mausrad zoomt, Doppelklick zeigt wieder alle Daten. Die Uhr zeigt die Anzeigedauer – per Klick Zeitraum eingeben oder Dauer wählen. Die Übersichtsleiste unter dem Diagramm zeigt den gesamten Zeitraum – dort lässt sich der Ausschnitt verschieben.', target: '#chartTools .tgroup' },
+  { title: '3 · Analysieren', text: 'Maus über das Diagramm: Lineal mit allen Werten. Dazu Bereichsanalyse mit zwei Linealen, Ereignisse (z. B. Grenzwertverletzungen), Filter gegen Rauschen, berechnete Kurven und die Analyse einer Kurve.', target: '#grpAnalyse' },
+  { title: '4 · Legende', text: 'Unter dem Diagramm: Kurven ein-/ausblenden, Farbe ändern, über die beiden Symbole Filter bzw. Ereignisse einstellen. Klick auf einen Namen zeigt dessen Y-Achse.', target: '.legend' },
   { title: '5 · Ergebnisse', text: 'Export als CSV – z. B. Tageswerte mit frei wählbarem Tagesbeginn – oder ein PDF-Bericht mit Diagramm und Kennzahlen. Tipp: Fast jedes Element erklärt sich, wenn Sie kurz mit der Maus darauf zeigen.', target: '#btnExport' },
 ];
 let tourStep = 0;
@@ -108,9 +108,9 @@ $('tourSkip').onclick = endTour;
 const KEYS = [
   ['Rahmen ziehen', 'Zoomen (Richtung je nach XY / X / Y)'], ['Shift + Ziehen, mittlere Maustaste', 'Verschieben'],
   ['Mausrad', 'Zoomen'], ['Strg + Mausrad', 'Nur Werte (Y) zoomen'], ['Shift + Mausrad', 'Zeitlich verschieben'],
-  ['Doppelklick', 'Alle Daten anzeigen'], ['Klick', 'Lineal fixieren / lösen'], ['Strg + Z, Rücktaste', 'Vorherige Ansicht'],
+  ['Doppelklick', 'Alle Daten anzeigen'], ['Übersichtsleiste', 'Ausschnitt ziehen, Ränder ziehen, daneben klicken'], ['Strg + Z, Rücktaste', 'Vorherige Ansicht'],
   ['← / →', 'Verschieben'], ['+ / −', 'Zoomen'], ['Z / H', 'Werkzeug Zoom / Verschieben'], ['X / Y', 'Zoom nur in X / nur in Y'],
-  ['A', 'Bereichsanalyse ein/aus'], ['D', 'Detailanalyse ein/aus'], ['Esc', 'Lineal lösen, Menüs schließen'], ['F1 oder ?', 'Diese Hilfe'],
+  ['A', 'Bereichsanalyse ein/aus'], ['D', 'Analyse ein/aus'], ['Esc', 'Markierung entfernen, Menüs schließen'], ['F1 oder ?', 'Diese Hilfe'],
 ];
 function openHelp() {
   $('helpKeys').innerHTML = KEYS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('');

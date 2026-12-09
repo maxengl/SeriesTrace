@@ -161,18 +161,19 @@ def _sniff_delimiter(header_line: str) -> str:
 
 
 def _make_number_parser(decimal_comma: bool):
+    # "NaN", "inf", "-Infinity" o. Ä. versteht float() zwar, sie sind aber keine Messwerte -> als fehlend werten
     def parse(s: str):
         s = s.strip()
         if not s:
             return None
         try:
-            return float(s.replace(",", ".") if decimal_comma and "." not in s else s)
+            x = float(s.replace(",", ".") if decimal_comma and "." not in s else s)
+            return x if x - x == 0 else None
         except ValueError:
             pass
         try:
-            if decimal_comma:
-                return float(s.replace(".", "").replace(",", "."))
-            return float(s.replace(",", ""))
+            x = float(s.replace(".", "").replace(",", ".")) if decimal_comma else float(s.replace(",", ""))
+            return x if x - x == 0 else None
         except ValueError:
             pass
         return _BOOL.get(s.lower())

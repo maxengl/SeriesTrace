@@ -47,77 +47,89 @@
   <div class="brand"><img src="icon.svg" alt="">SeriesTrace</div>
   <div class="group grow">
     <button id="btnFolder" class="primary" data-tip="Ordner wählen|Ordner mit CSV-Dateien öffnen. Alle Dateien werden eingelesen; Kurven mit gleichem Namen werden über alle Dateien zusammengeführt."><svg><use href="#i-folder"/></svg>Ordner wählen…</button>
-    <input id="folderPath" class="path" placeholder="Pfad zum Ordner mit CSV-Dateien – oder „Ordner wählen…“" spellcheck="false" data-tip="Ordnerpfad|Pfad direkt eintragen oder einfügen und mit Enter öffnen">
+    <div class="pathbox">
+      <input id="folderPath" class="path" placeholder="Pfad zum Ordner mit CSV-Dateien – oder „Ordner wählen…“" spellcheck="false" data-tip="Ordnerpfad|Pfad direkt eintragen oder einfügen und mit Enter öffnen">
+      <button id="btnReload" class="ic flat" data-tip="Aktualisieren|Ordner erneut einlesen – neue und geänderte Dateien werden übernommen, unveränderte nicht neu gelesen"><svg><use href="#i-refresh"/></svg></button>
+    </div>
     <label class="chk" data-tip="Unterordner|Auch CSV-Dateien in Unterordnern einlesen"><input type="checkbox" id="chkRecursive"> Unterordner</label>
-    <button id="btnReload" data-tip="Aktualisieren|Ordner erneut einlesen – neue und geänderte Dateien werden übernommen, unveränderte nicht neu gelesen"><svg><use href="#i-refresh"/></svg>Aktualisieren</button>
-    <button id="btnFiles" data-tip="Dateien &amp; Import|Einzelne Dateien ausschließen, Dateifilter setzen und – falls die automatische Erkennung nicht passt – Trennzeichen, Zeitformat usw. festlegen"><svg><use href="#i-files"/></svg>Dateien</button>
+    <button id="btnFiles" class="ghost" data-tip="Dateien &amp; Import|Einzelne Dateien ausschließen, Dateifilter setzen und – falls die automatische Erkennung nicht passt – Trennzeichen, Zeitformat usw. festlegen"><svg><use href="#i-files"/></svg><span class="t">Dateien</span></button>
   </div>
   <div class="group">
     <div class="menu-wrap">
-      <button id="btnWs" data-tip="Arbeitsstand|Kompletten Stand (Ordner, Ansicht, Kurven, Filter, Hervorhebungen, Formeln) als Datei speichern oder öffnen"><svg><use href="#i-save"/></svg>Arbeitsstand&nbsp;▾</button>
+      <button id="btnWs" class="ghost" data-tip="Arbeitsstand|Kompletten Stand (Ordner, Ansicht, Kurven, Filter, Ereignisregeln, Formeln) als Datei speichern oder öffnen"><svg><use href="#i-save"/></svg><span class="t">Arbeitsstand</span><span class="caret"></span></button>
       <div class="menu right" id="menuWs" hidden>
         <button id="wsOpen">Arbeitsstand öffnen…</button>
         <button id="wsSave">Arbeitsstand speichern…</button>
       </div>
     </div>
-    <button id="btnExport" data-tip="Export (CSV)|Rohwerte oder Intervallwerte (Minute bis Jahr) mit frei wählbarem Tagesbeginn und passender Kennzahl je Kurve"><svg><use href="#i-csv"/></svg>Export</button>
-    <button id="btnReport" data-tip="Bericht (PDF)|PDF-Bericht mit Diagramm, Kennzahlen, Ereignissen und Intervallwerten erzeugen"><svg><use href="#i-pdf"/></svg>Bericht</button>
-    <button id="btnHelp" class="ic" data-tip="Hilfe|Einführung und Tastenkürzel|F1"><svg><use href="#i-help"/></svg></button>
-    <button id="btnFull" class="ic" data-tip="Vollbild|Fenster auf ganzen Bildschirm vergrößern|F11"><svg><use href="#i-full"/></svg></button>
+    <button id="btnExport" class="ghost" data-tip="Export (CSV)|Rohwerte oder Intervallwerte (Minute bis Jahr) mit frei wählbarem Tagesbeginn und passender Kennzahl je Kurve"><svg><use href="#i-csv"/></svg><span class="t">Export</span></button>
+    <button id="btnReport" class="ghost" data-tip="Bericht (PDF)|PDF-Bericht mit Diagramm, Kennzahlen, Ereignissen und Intervallwerten erzeugen"><svg><use href="#i-pdf"/></svg><span class="t">Bericht</span></button>
+    <span class="vsep"></span>
+    <button id="btnHelp" class="ic flat" data-tip="Hilfe|Einführung und Tastenkürzel|F1"><svg><use href="#i-help"/></svg></button>
+    <button id="btnFull" class="ic flat" data-tip="Vollbild|Fenster auf ganzen Bildschirm vergrößern|F11"><svg><use href="#i-full"/></svg></button>
   </div>
 </header>
 
-<section class="rangebar">
-  <span class="lbl" data-tip="Angezeigter Zeitbereich|Von/Bis direkt eingeben oder im Diagramm zoomen">Ansicht</span>
-  <input type="datetime-local" id="viewFrom" step="1">
-  <span class="dash">–</span>
-  <input type="datetime-local" id="viewTo" step="1">
-  <span id="viewDur" class="pill"></span>
-  <span class="spacer"></span>
-  <span id="dataRange" class="muted" data-tip="Gesamter Datenzeitraum|Ältester bis neuester Zeitstempel aller Kurven"></span>
-</section>
-
 <nav class="charttools" id="chartTools">
   <div class="tgroup">
-    <button class="ic tool on" data-tool="zoom" data-tip="Zoom-Rahmen|Mit gedrückter Maustaste einen Bereich aufziehen, um hineinzuzoomen|Z"><svg><use href="#i-zoom"/></svg></button>
-    <button class="ic tool" data-tool="pan" data-tip="Verschieben|Diagramm mit der Maus ziehen. Geht auch jederzeit mit Shift+Ziehen oder der mittleren Maustaste.|H"><svg><use href="#i-pan"/></svg></button>
+    <div class="seg">
+      <button class="tool on" data-tool="zoom" data-tip="Zoom-Rahmen|Mit gedrückter Maustaste einen Bereich aufziehen, um hineinzuzoomen|Z"><svg><use href="#i-zoom"/></svg></button>
+      <button class="tool" data-tool="pan" data-tip="Verschieben|Diagramm mit der Maus ziehen. Geht auch jederzeit mit Shift+Ziehen oder der mittleren Maustaste.|H"><svg><use href="#i-pan"/></svg></button>
+    </div>
     <div class="seg">
       <button data-axis="xy" data-tip="Zoom in X und Y|Zeit und Werte gleichzeitig zoomen">XY</button>
-      <button data-axis="x" class="on" data-tip="Zoom nur in X|Nur die Zeitachse zoomen – die Werteachse skaliert automatisch|X">X</button>
+      <button data-axis="x" class="on" data-tip="Zoom nur in X|Nur die Zeitachse zoomen – die Werteachse folgt der gewählten Y-Skalierung|X">X</button>
       <button data-axis="y" data-tip="Zoom nur in Y|Nur die Werteachse zoomen, z. B. um kleine Schwankungen sichtbar zu machen|Y">Y</button>
     </div>
-  </div>
-  <div class="tgroup">
     <button class="ic" id="tbUndo" data-tip="Zurück|Vorherige Ansicht wiederherstellen|Strg+Z"><svg><use href="#i-undo"/></svg></button>
     <button class="ic" id="tbFit" data-tip="Alles anzeigen|Gesamten Zeitraum und automatische Werteachse – auch per Doppelklick ins Diagramm"><svg><use href="#i-fit"/></svg></button>
-    <button class="ic" id="tbYAuto" data-tip="Y automatisch|Werteachse wieder automatisch an die sichtbaren Daten anpassen"><svg><use href="#i-yauto"/></svg></button>
+    <button class="ic" id="tbYAuto" data-tip="Y-Zoom zurücksetzen|Manuellen Y-Zoom verwerfen – die Werteachse folgt wieder der gewählten Y-Skalierung"><svg><use href="#i-yauto"/></svg></button>
   </div>
-  <div class="tgroup">
-    <div class="menu-wrap">
-      <button id="tbSpan" data-tip="Zeitspanne|Feste Anzeigelänge wählen, z. B. 1 Tag oder 1 Woche"><svg><use href="#i-clock"/></svg><span id="tbSpanLbl">Zeitspanne</span>&nbsp;▾</button>
-      <div class="menu" id="menuSpan" hidden></div>
-    </div>
+  <div class="tgroup timenav">
     <button class="ic" id="tbFirst" data-tip="Zum Anfang|An den Beginn der Daten springen"><svg><use href="#i-first"/></svg></button>
     <button class="ic" id="tbPrev" data-tip="Zurückblättern|Um eine Anzeigelänge zurück"><svg><use href="#i-prev"/></svg></button>
+    <div class="menu-wrap">
+      <button id="tbSpan" class="timebtn" data-tip="Angezeigter Zeitraum|Klick: Zeitraum (von/bis) eingeben oder eine Dauer wählen"><svg><use href="#i-clock"/></svg><span id="tbSpanLbl">–</span><span class="caret"></span></button>
+      <div class="menu timepop" id="menuSpan" hidden>
+        <div class="tp-sec">
+          <div class="tp-h">Zeitraum</div>
+          <label class="tp-row"><span>Von</span><input type="datetime-local" id="viewFrom" step="1"></label>
+          <label class="tp-row"><span>Bis</span><input type="datetime-local" id="viewTo" step="1"></label>
+          <div id="dataRange" class="tp-info"></div>
+        </div>
+        <div class="tp-sec">
+          <div class="tp-h">Dauer</div>
+          <div class="tp-grid" id="spanGrid"></div>
+        </div>
+      </div>
+    </div>
     <button class="ic" id="tbNext" data-tip="Vorblättern|Um eine Anzeigelänge vor"><svg><use href="#i-next"/></svg></button>
     <button class="ic" id="tbLast" data-tip="Zum Ende|Zu den neuesten Daten springen"><svg><use href="#i-last"/></svg></button>
   </div>
   <div class="tgroup" id="grpAnalyse">
-    <button id="tbRuler" data-tip="Lineal|Senkrechtes Lineal in der Mitte fixieren – zeigt Zeitstempel und alle Werte. Ein Klick ins Diagramm fixiert es an dieser Stelle."><svg><use href="#i-ruler"/></svg>Lineal</button>
-    <button id="tbAna" data-tip="Bereichsanalyse|Zwei verschiebbare Lineale A und B: Minimum, Maximum, Mittelwert, Standardabweichung u. v. m. für den Bereich dazwischen|A"><svg><use href="#i-ab"/></svg>Bereich</button>
-    <button id="tbHl" data-tip="Hervorhebung|Grenzwertverletzungen, Abweichungen vom Sollwert oder zu schnelle Änderungen farbig markieren"><svg><use href="#i-alert"/></svg>Hervorhebung</button>
-    <button id="tbFilter" data-tip="Filter|Verrauschte Signale glätten oder Ausreißer entfernen – das Original bleibt erhalten"><svg><use href="#i-wave"/></svg>Filter</button>
-    <button id="tbCalc" data-tip="Berechnete Kurve|Neue Kurve per Formel aus vorhandenen Kurven, z. B. Differenz, Summe oder Produkt"><svg><use href="#i-fx"/></svg>Formel</button>
-    <button id="tbDetail" data-tip="Detailanalyse|Kennzahlen, Verteilung, Dauerlinie, Tagesgang, XY-Vergleich und Ereignisliste einer Kurve|D"><svg><use href="#i-detail"/></svg>Detail</button>
+    <button id="tbAna" data-tip="Bereichsanalyse|Zwei verschiebbare Lineale A und B: Minimum, Maximum, Mittelwert, Standardabweichung u. v. m. für den Bereich dazwischen|A"><svg><use href="#i-ab"/></svg><span class="t">Bereich</span></button>
+    <button id="tbHl" data-tip="Ereignisse|Regeln je Kurve: Grenzwertverletzungen, Abweichungen vom Sollwert oder zu schnelle Änderungen erkennen und farbig markieren"><svg><use href="#i-alert"/></svg><span class="t">Ereignisse</span></button>
+    <button id="tbFilter" data-tip="Filter|Verrauschte Signale glätten oder Ausreißer entfernen – das Original bleibt erhalten"><svg><use href="#i-wave"/></svg><span class="t">Filter</span></button>
+    <button id="tbCalc" data-tip="Berechnete Kurve|Neue Kurve per Formel aus vorhandenen Kurven, z. B. Differenz, Summe oder Produkt"><svg><use href="#i-fx"/></svg><span class="t">Formel</span></button>
+    <button id="tbDetail" data-tip="Analyse|Kennzahlen, Verteilung, Dauerlinie, Tagesgang, XY-Vergleich und Ereignisliste einer Kurve|D"><svg><use href="#i-detail"/></svg><span class="t">Analyse</span></button>
   </div>
+  <span class="spacer"></span>
   <div class="tgroup">
     <select id="selAxis" data-tip="Werteachse|Je Kurve: jede Kurve nutzt die volle Höhe (Achse der markierten Kurve wird angezeigt). Gemeinsam: alle Kurven auf einer Skala.">
       <option value="individual">Y je Kurve</option>
       <option value="common">Y gemeinsam</option>
     </select>
     <div class="menu-wrap">
-      <button id="tbView" data-tip="Darstellung|Lücken, Stufen, Messpunkte und weitere Anzeigeoptionen"><svg><use href="#i-eye"/></svg>Darstellung&nbsp;▾</button>
-      <div class="menu" id="menuView" hidden>
+      <button id="tbYScale" data-tip="Y-Skalierung|Wie die Werteachse beim Zoomen und Blättern skaliert: automatisch an den sichtbaren Ausschnitt, fest auf den Gesamtbereich der Daten oder auf eingegebene Werte"><svg class="narrow"><use href="#i-yauto"/></svg><span id="tbYScaleLbl" class="t">Y automatisch</span><span class="caret"></span></button>
+      <div class="menu right" id="menuYScale" hidden>
+        <button data-ymode="auto" data-tip="Automatisch|Die Werteachse passt sich nach jedem Zoomen an den sichtbaren Ausschnitt an"><span class="chkmark"></span>Automatisch (sichtbarer Ausschnitt)</button>
+        <button data-ymode="full" data-tip="Gesamtbereich|Die Werteachse zeigt immer Minimum bis Maximum aller Daten der Kurve – beim Zoomen bleibt sie stehen"><span class="chkmark"></span>Gesamtbereich (Min–Max aller Daten)</button>
+        <button data-ymode="fixed" data-tip="Feste Werte|Minimum und Maximum der Werteachse selbst eingeben"><span class="chkmark"></span>Feste Werte…</button>
+      </div>
+    </div>
+    <div class="menu-wrap">
+      <button id="tbView" class="ic" data-tip="Darstellung|Lücken, Stufen, Messpunkte und weitere Anzeigeoptionen"><svg><use href="#i-eye"/></svg></button>
+      <div class="menu right" id="menuView" hidden>
         <label class="chk" data-tip="Datenlücken|Fehlen Werte länger als das 10-fache Messintervall, wird die Linie unterbrochen"><input type="checkbox" id="optGaps" checked> Datenlücken unterbrechen</label>
         <label class="chk" data-tip="Stufendarstellung|Jeder Wert gilt bis zum nächsten – typisch für Zustände und gespeicherte Werte"><input type="checkbox" id="optStep"> Stufendarstellung</label>
         <label class="chk"><input type="checkbox" id="optPoints"> Messpunkte anzeigen</label>
@@ -147,6 +159,10 @@
     <button class="link" id="emptyTour">Kurze Einführung ansehen</button>
   </div>
 </main>
+
+<div id="navWrap" data-tip="Übersicht|Gesamter Zeitraum im Kleinformat. Der helle Rahmen ist der angezeigte Ausschnitt: ziehen zum Verschieben, Ränder ziehen zum Vergrößern/Verkleinern, Klick daneben springt dorthin, Mausrad zoomt, Doppelklick zeigt alles.">
+  <canvas id="cNav"></canvas>
+</div>
 
 <div id="hint" class="hint"></div>
 
@@ -214,15 +230,15 @@
   </form>
 </dialog>
 
-<!-- Detailanalyse (Seitenleiste) -->
+<!-- Analyse (Seitenleiste) -->
 <aside id="detail" hidden>
   <div class="d-head">
-    <strong>Detailanalyse</strong>
+    <strong>Analyse</strong>
     <span class="spacer"></span>
     <button class="ic flat" id="dClose" data-tip="Schließen||D"><svg><use href="#i-close"/></svg></button>
   </div>
   <div class="d-sel">
-    <select id="dCurve" data-tip="Kurve|Kurve für die Detailanalyse wählen"></select>
+    <select id="dCurve" data-tip="Kurve|Kurve für die Analyse wählen"></select>
     <div id="dRange" class="muted small"></div>
   </div>
   <div class="tabs" id="dTabs">
@@ -231,7 +247,7 @@
     <button data-tab="dur" data-tip="Dauerlinie|Werte absteigend sortiert: Anteil der Zeit, in dem ein Wert erreicht oder überschritten wird">Dauerlinie</button>
     <button data-tab="day" data-tip="Tagesgang|Alle Tage übereinandergelegt mit mittlerem Verlauf">Tagesgang</button>
     <button data-tab="xy" data-tip="XY-Vergleich|Zwei Kurven gegeneinander – zeigt Zusammenhänge (Korrelation)">XY</button>
-    <button data-tab="ev" data-tip="Ereignisse|Liste der Hervorhebungen – Klick springt zur Stelle">Ereignisse</button>
+    <button data-tab="ev" data-tip="Ereignisse|Liste der erkannten Ereignisse – Klick springt zur Stelle">Ereignisse</button>
   </div>
   <div class="d-body">
     <div data-pane="kpi"><table id="dKpi" class="kv"></table></div>
@@ -249,10 +265,10 @@
   </div>
 </aside>
 
-<!-- Kurven-Einstellungen: Filter + Hervorhebung -->
+<!-- Kurven-Dialoge: Filter bzw. Ereignisse -->
 <dialog id="curveDlg">
   <form method="dialog" class="dlg">
-    <div class="row"><h2 style="margin:0">Kurve</h2><select id="cdCurve" style="flex:1" data-tip="Kurve|Kurve wählen, deren Einstellungen bearbeitet werden"></select></div>
+    <div class="row"><h2 style="margin:0" id="cdTitle">Filter</h2><select id="cdCurve" style="flex:1" data-tip="Kurve|Kurve wählen, deren Einstellungen bearbeitet werden"></select></div>
     <div class="dlg-grid">
       <fieldset id="cdFilterBox">
         <legend>Filter / Glättung</legend>
@@ -273,7 +289,7 @@
       </fieldset>
 
       <fieldset id="cdHlBox">
-        <legend>Hervorhebung</legend>
+        <legend>Ereignisse erkennen</legend>
         <div class="row"><label>Regel</label>
           <select id="cdHlType">
             <option value="none">keine</option>
@@ -313,10 +329,25 @@
       </fieldset>
     </div>
     <div class="dlg-actions">
-      <button type="button" id="cdReset" data-tip="Zurücksetzen|Filter und Hervorhebung dieser Kurve entfernen">Zurücksetzen</button>
+      <button type="button" id="cdReset" data-tip="Zurücksetzen|Die Einstellungen dieses Dialogs für die gewählte Kurve entfernen">Zurücksetzen</button>
       <span class="muted small">Änderungen wirken sofort.</span>
       <span class="spacer"></span>
       <button class="primary">Fertig</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="yDlg">
+  <form method="dialog" class="dlg">
+    <h2>Feste Y-Skalierung</h2>
+    <div class="muted small">Minimum und Maximum der Werteachse eingeben. Leere Felder werden automatisch bestimmt.</div>
+    <div class="table-wrap y-table"><table id="yTable"><thead><tr><th class="l">Kurve</th><th>Minimum</th><th>Maximum</th></tr></thead><tbody></tbody></table></div>
+    <div class="dlg-actions">
+      <button type="button" id="yFromView" data-tip="Aktuelle Ansicht übernehmen|Die gerade angezeigten Achsgrenzen als feste Werte eintragen">Aktuelle Ansicht übernehmen</button>
+      <button type="button" id="yClear" data-tip="Leeren|Alle Felder leeren">Leeren</button>
+      <span class="spacer"></span>
+      <button value="cancel">Abbrechen</button>
+      <button class="primary" value="ok" id="yOk">Übernehmen</button>
     </div>
   </form>
 </dialog>
@@ -473,7 +504,7 @@
           <div class="row"><label>Format</label><select id="rpOrient"><option value="portrait">A4 hoch</option><option value="landscape">A4 quer</option></select></div>
           <label class="chk"><input type="checkbox" id="rpChart" checked> Diagramm mit Legende</label>
           <label class="chk"><input type="checkbox" id="rpKpi" checked> Kennzahlen je Kurve</label>
-          <label class="chk" id="rpEventsRow" data-tip="Ereignisse|Nur für Kurven mit eingerichteter Hervorhebung"><input type="checkbox" id="rpEvents" checked> Ereignisse (Hervorhebungen)</label>
+          <label class="chk" id="rpEventsRow" data-tip="Ereignisse|Nur für Kurven mit eingerichteter Ereigniserkennung"><input type="checkbox" id="rpEvents" checked> Ereignisse</label>
           <label class="chk" data-tip="Intervallwerte|Tabelle wie beim CSV-Export – Kennzahl je Kurve und Tagesbeginn aus dem Exportdialog"><input type="checkbox" id="rpTable"> Tabelle mit Intervallwerten</label>
           <div class="row sub" id="rpTableIvRow"><label>Auflösung</label><select id="rpTableIv"><option value="1h">Stunde</option><option value="1d" selected>Tag</option><option value="1w">Woche</option><option value="1M">Monat</option><option value="1y">Jahr</option></select></div>
           <label class="chk"><input type="checkbox" id="rpGraphs"> Verteilung und Dauerlinie je Kurve</label>
@@ -498,6 +529,7 @@
 <script src="js/formula.js"></script>
 <script src="js/busy.js"></script>
 <script src="js/chart.js"></script>
+<script src="js/navigator.js"></script>
 <script src="js/export.js"></script>
 <script src="js/detail.js"></script>
 <script src="js/calc.js"></script>

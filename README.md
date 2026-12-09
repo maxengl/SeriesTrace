@@ -2,7 +2,7 @@
 
 **Zeitreihen aus CSV-Dateien anzeigen, analysieren und exportieren.**
 SeriesTrace liest einen ganzen Ordner mit CSV-Dateien ein, führt gleichnamige Kurven über alle Dateien zusammen
-und bietet Zoom, Lineale, Statistik, Filter, Grenzwert-Hervorhebung, CSV-Export mit frei definierbarem Tag
+und bietet Zoom, Lineale, Statistik, Filter, Ereigniserkennung (z. B. Grenzwerte), CSV-Export mit frei definierbarem Tag
 und PDF-Berichte. Läuft lokal unter Windows – ohne Installation, ohne Internet, ohne Fremdbibliotheken.
 
 *English: SeriesTrace is a lightweight, offline time-series viewer for CSV files (process data, logger exports)
@@ -18,6 +18,16 @@ with analysis, interval export and PDF reports. User interface in German. MIT li
 
 **EXE (empfohlen):** Unter **[Releases](../../releases)** die Datei `SeriesTrace-vX.Y.Z-windows.zip` herunterladen,
 entpacken und `SeriesTrace\SeriesTrace.exe` starten. Keine Installation nötig.
+
+> **Hinweis zur Windows-Sicherheitsabfrage:** Die EXE ist nicht signiert. Windows markiert heruntergeladene
+> Dateien deshalb als „von einem anderen Computer“ und SmartScreen kann beim Start warnen. Am einfachsten:
+> **vor dem Entpacken** Rechtsklick auf die ZIP-Datei → *Eigenschaften* → Haken bei **Zulassen** → *OK*.
+> Danach sind alle entpackten Dateien freigegeben. Alternativ beim ersten Start *Weitere Informationen* →
+> *Trotzdem ausführen* wählen oder einen bereits entpackten Ordner per PowerShell freigeben:
+>
+> ```powershell
+> Get-ChildItem "C:\Pfad\zu\SeriesTrace" -Recurse | Unblock-File
+> ```
 
 **Aus dem Quellcode:** Python 3.10+ installieren (python.org, Option „tcl/tk“ aktiviert lassen), Repository
 herunterladen und `start.bat` doppelklicken (oder `python app.py`).
@@ -68,24 +78,33 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser`
   Arbeitsspeicher.
 
 ### Diagramm
-- Werkzeugleiste: Zoom-Rahmen / Verschieben, Zoom begrenzt auf **XY, X oder Y**, Zurück, Alles anzeigen, Y automatisch.
-- **Zeitspanne** (15 min … 1 Jahr), Blättern, Sprung an Anfang/Ende. Angezeigter und gesamter Zeitraum stets sichtbar.
-- Werteachse je Kurve oder gemeinsam; Darstellung mit Lücken, Stufen, Messpunkten.
+- Kompakte Werkzeugleiste in einer Zeile: Zoom-Rahmen / Verschieben, Zoom begrenzt auf **XY, X oder Y**, Zurück,
+  Alles anzeigen, Y-Zoom zurücksetzen. In schmalen Fenstern bleiben nur die Symbole (Tooltips erklären sie).
+- **Zeit:** Die Uhr-Schaltfläche zeigt die Anzeigedauer. Aufgeklappt: **Zeitraum** (von/bis eingeben, dazu der gesamte
+  Datenzeitraum) und **Dauer** (15 Minuten … 1 Jahr, Alle Daten). Daneben blättern und an Anfang/Ende springen.
+  Der angezeigte Zeitraum steht zusätzlich oben rechts im Diagramm – auch im Vollbild und im exportierten Bild.
+- **Übersichtsleiste** unter dem Diagramm: der gesamte Zeitraum im Kleinformat, der angezeigte Ausschnitt als Rahmen.
+  Rahmen ziehen verschiebt, Ränder ziehen vergrößert/verkleinert, Klick daneben springt dorthin, Mausrad zoomt.
+- Werteachse je Kurve oder gemeinsam. **Y-Skalierung:** automatisch (passt sich nach jedem Zoomen dem sichtbaren
+  Ausschnitt an), Gesamtbereich (Min–Max aller Daten, bleibt beim Zoomen stehen) oder feste Werte (Minimum/Maximum
+  je Kurve bzw. für die gemeinsame Achse eingeben, leere Felder automatisch).
+- Darstellung mit Lücken, Stufen, Messpunkten.
 - Große Datenmengen werden pro Bildpunkt auf Min/Max reduziert – Spitzen gehen nicht verloren.
 - Diagramm als Bild kopieren oder als PNG speichern.
 
 ### Analyse
-- **Lineal:** Zeitstempel und Werte aller Kurven, dazu die Datei, aus der der jeweilige Wert stammt.
+- **Lineal:** folgt der Maus und zeigt Zeitstempel und Werte aller Kurven, dazu die Datei, aus der der jeweilige
+  Wert stammt. Ein Sprung aus der Ereignisliste setzt eine Markierung (Klick ins Diagramm oder Esc entfernt sie).
 - **Bereichsanalyse:** zwei Lineale A/B, Statistik je Kurve (Min/Max mit Zeitpunkt, Mittelwert, Median,
   Standardabweichung, zeitgewichteter Mittelwert, Start/Ende/Δ), nach Excel kopierbar.
-- **Filter je Kurve:** Ausreißer entfernen (Hampel), gleitender Mittelwert/Median, Tiefpass PT1 (optional ohne Zeitverzug),
+- **Filter je Kurve** (eigener Dialog, in der Legende über das Wellen-Symbol): Ausreißer entfernen (Hampel), gleitender Mittelwert/Median, Tiefpass PT1 (optional ohne Zeitverzug),
   Savitzky-Golay. Das Original bleibt erhalten und wird blass mitgezeichnet.
-- **Hervorhebung je Kurve:** Grenzwerte, Abweichung von Sollwert / gleitendem Mittelwert / anderer Kurve (% oder absolut),
+- **Ereignisse je Kurve** (eigener Dialog, in der Legende über das Warn-Symbol) – Regeln, die auffällige Abschnitte erkennen und markieren: Grenzwerte, Abweichung von Sollwert / gleitendem Mittelwert / anderer Kurve (% oder absolut),
   schnelle Änderung. Mindestdauer und Zusammenfassen gegen Flattern.
 - **Berechnete Kurven (Formel):** z. B. `[Vorlauf] - [Rücklauf]`, `[Spannung] * [Strom] / 1000`,
   `if([Motor] > 0.5; [Durchfluss]; 0)`. Funktionen: abs, sqrt, ln, log10, exp, round, floor, ceil, min, max, if.
-- **Detailanalyse:** Kennzahlen (Perzentile, Variationskoeffizient, Verfügbarkeit, Integral), Verteilung,
-  Dauerlinie (zeitgewichtet), Tagesgang (alle Tage übereinander, frei wählbarer Tagesbeginn), XY-Vergleich mit
+- **Analyse** (Seitenleiste je Kurve): Kennzahlen (Perzentile, Variationskoeffizient, Verfügbarkeit, Integral), Verteilung,
+  Dauerlinie (zeitgewichtet, schnell auch bei Millionen Werten), Tagesgang (alle Tage übereinander, frei wählbarer Tagesbeginn), XY-Vergleich mit
   Ausgleichsgerade und R², Ereignisliste mit Sprung zur Stelle.
 
 ### Ergebnisse
@@ -99,8 +118,8 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser`
 - **Bericht (PDF):** A4 hoch oder quer – Kopf mit Zeitraum und Datenquelle, Diagramm mit Legende, Kennzahlen,
   Ereignisse, Intervalltabelle, Verteilung und Dauerlinie, Bemerkung, Seitenzahlen. Das PDF wird von Edge/Chrome
   im Hintergrund erzeugt (keine Zusatzsoftware); alternativ Druckdialog.
-- **Arbeitsstand** (`.seriestrace`): Ordner, Ansicht, Kurvenauswahl, Farben, Filter, Hervorhebungen, Formeln und
-  Exporteinstellungen in einer Datei speichern und wieder öffnen.
+- **Arbeitsstand** (`.seriestrace`): Ordner, Ansicht, Y-Skalierung, Kurvenauswahl, Farben, Filter, Ereignisregeln,
+  Formeln und Exporteinstellungen in einer Datei speichern und wieder öffnen.
 
 ### Hinweise
 - Zeitstempel werden ohne Zeitzone verarbeitet („wie in der Datei“). Bei der Umstellung auf Winterzeit doppelt
@@ -111,7 +130,7 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser`
 ---
 
 ## EXE erstellen
-**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.0.0 && git push origin v3.0.0`. GitHub Actions testet,
+**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.1.0 && git push origin v3.1.0`. GitHub Actions testet,
 baut die EXE und legt ein Release mit ZIP-Datei an (`.github/workflows/release.yml`).
 
 **Lokal:**
@@ -120,8 +139,9 @@ baut die EXE und legt ein Release mit ZIP-Datei an (`.github/workflows/release.y
 2. Ergebnis: `dist\SeriesTrace\` – **den ganzen Ordner** weitergeben. README, Lizenz, Third-Party-Notices, SBOM und
    die verwendeten Build-Werkzeugversionen (`build-werkzeuge.txt`) werden mitkopiert.
 
-Die EXE ist nicht signiert; Windows SmartScreen/Virenscanner können beim ersten Start warnen. Für die
-Auslieferung empfiehlt sich eine Code-Signatur. Firmenname/Copyright der Datei-Eigenschaften: `version_info.txt`.
+Die EXE ist nicht signiert; Windows SmartScreen/Virenscanner können beim ersten Start warnen (Freigabe siehe
+„Download und Start“). Dauerhaft Abhilfe schafft nur eine Code-Signatur, z. B. über ein Open-Source-Signierprogramm
+wie die SignPath Foundation. Firmenname/Copyright der Datei-Eigenschaften: `version_info.txt`.
 
 ---
 
@@ -142,12 +162,13 @@ csvdata.py          Datenquelle CSV-Ordner: Kodierung, Formaterkennung, Zeitstem
                     Einlesen, Zusammenführen, gemeinsame Zeitachsen
 web/index.html      Oberfläche, web/style.css Gestaltung
 web/js/util.js      Formatierung, Hilfsfunktionen
-web/js/filters.js   Signalfilter und Hervorhebungsregeln
+web/js/filters.js   Signalfilter und Ereignisregeln
 web/js/formula.js   Formel-Parser für berechnete Kurven (ohne eval)
-web/js/chart.js     Diagramm (Canvas), Zoom, Lineale, Bild
+web/js/chart.js     Diagramm (Canvas), Zoom, Y-Skalierung, Lineale, Bild
+web/js/navigator.js Übersichtsleiste unter dem Diagramm
 web/js/export.js    CSV-Export, Kennzahlen je Intervall, Datenqualität, Exportprofile
 web/js/report.js    PDF-Bericht
-web/js/detail.js    Detailanalyse, Kurven-Einstellungen
+web/js/detail.js    Analyse-Seitenleiste, Filter- und Ereignisdialog
 web/js/calc.js      Berechnete Kurven
 web/js/sources.js   Dateien & Import
 web/js/tips.js      Tooltips, Einführung, Hilfe, Hinweismeldungen

@@ -56,6 +56,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(len(pf.curves["Temperatur"][0]), 1)      # leere Zelle -> kein Wert
         self.assertEqual(pf.units["Druck"], "bar")
 
+    def test_nan_and_inf_are_missing(self):
+        p = write(self.dir, "n.csv", "Zeit;Druck\n01.12.2026 08:00:00;1,5\n01.12.2026 08:01:00;NaN\n"
+                  "01.12.2026 08:02:00;inf\n01.12.2026 08:03:00;-Infinity\n01.12.2026 08:04:00;2,5\n")
+        pf = parse_file(p)
+        self.assertEqual(list(pf.curves["Druck"][1]), [1.5, 2.5])  # keine NaN/∞ im Ergebnis
+
     def test_date_and_time_columns(self):
         p = write(self.dir, "b.csv", "Datum,Uhrzeit,Druck\n2026-12-01,08:00:00,1.25\n2026-12-01,08:15:00,2.5\n")
         pf = parse_file(p)

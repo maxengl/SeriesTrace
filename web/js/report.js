@@ -112,7 +112,7 @@ function buildReportHTML(cfg) {
     parts.push(`<section class="avoid"><h2>Kennzahlen</h2><table class="grid">
       <thead><tr><th class="l">Kurve</th><th>Einheit</th><th>Minimum</th><th>Maximum</th><th>Mittelwert</th>${land ? '<th>Median</th>' : ''}<th>Std.-Abw.</th><th>Verfügbarkeit</th><th>Ereignisse</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      <p class="foot">Verfügbarkeit = vorhandene ÷ erwartete Messwerte (typisches Messintervall). Ereignisse = Hervorhebungen im Zeitraum.</p></section>`);
+      <p class="foot">Verfügbarkeit = vorhandene ÷ erwartete Messwerte (typisches Messintervall). Ereignisse = erkannte Ereignisse im Zeitraum.</p></section>`);
   }
 
   // Ereignisse

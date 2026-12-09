@@ -1,5 +1,27 @@
 # Änderungen
 
+## 3.1.0 – 2026-12-09
+
+- **Neue, kompakte Oberfläche:** Kopfzeile und Diagramm-Werkzeugleiste je in einer Zeile, ruhigere Schaltflächen,
+  Segment-Schalter für Werkzeug und Zoomrichtung – die frühere Zeile „Ansicht“ entfällt, das Diagramm wird höher.
+  In schmalen Fenstern (oder mit offener Analyse) bleiben nur die Symbole
+- **Zeit-Schaltfläche** zeigt die Anzeigedauer; aufgeklappt Zeitraum (von/bis) und Dauer zur Auswahl.
+  Der angezeigte Zeitraum steht oben rechts im Diagramm
+- Umbenannt: „Detail“ → **Analyse**, „Hervorhebung“ → **Ereignisse** (passend zur Ereignisliste in der Analyse)
+- Aktualisieren als Symbol im Pfadfeld
+- **Übersichtsleiste** unter dem Diagramm: gesamter Zeitraum im Kleinformat, angezeigter Ausschnitt als Rahmen –
+  verschieben, an den Rändern vergrößern/verkleinern, daneben klicken zum Springen, Mausrad zum Zoomen
+- **Y-Skalierung wählbar:** automatisch (sichtbarer Ausschnitt), Gesamtbereich (Min–Max aller Daten, bleibt beim
+  Zoomen stehen) oder feste Werte je Kurve bzw. für die gemeinsame Achse; wird im Arbeitsstand gespeichert
+- **Filter und Hervorhebung** sind getrennte Dialoge; in der Legende je ein eigenes Symbol, die Markierungen
+  „Filter“ und „⚠“ öffnen den passenden Dialog
+- Lineal-Schaltfläche entfernt: das Lineal folgt der Maus. Ein Sprung aus der Ereignisliste setzt eine Markierung,
+  die ein Klick ins Diagramm oder Esc wieder entfernt
+- **Dauerlinie** repariert und beschleunigt: ungültige Werte (NaN/∞) brachten sie zum Verschwinden; jetzt werden
+  die Zeitanteile in feine Werteklassen einsortiert statt alle Werte zu sortieren (schnell auch bei Millionen Werten),
+  bei fehlenden Werten erscheint ein Hinweis
+- CSV: Einträge wie `NaN`, `inf` oder `-Infinity` gelten als fehlende Werte
+
 ## 3.0.0 – 2026-12-08
 Erste öffentliche Version.
 
@@ -9,6 +31,7 @@ Erste öffentliche Version.
   und Mischformen; beliebige Zeilenenden; eine fehlerhafte Datei verhindert nicht mehr das Laden der übrigen
 - Eine Datei je Messgröße (Spalten z. B. `Datum,Uhrzeit,Wert`): Kurvenname aus dem Dateinamen, Monatsdateien werden zusammengeführt
 - Neutrale Beispieldaten (Durchfluss, Temperatur, Druck, Leistung, Füllstand) und Bildschirmfoto in der README
+- README: Hinweis zur Windows-Sicherheitsabfrage bei heruntergeladenen Dateien (ZIP vor dem Entpacken freigeben)
 - Ladeanzeige mit Fortschritt in Prozent – auch bei sehr großen Dateien (zeilenweises Einlesen,
   Fortschritt anhand der gelesenen Zeilen, geringer Speicherbedarf)
 - Zeichenkodierung wird erkannt und im Dateien-Dialog angezeigt (UTF-8, UTF-16, UTF-32, Windows-1252,
