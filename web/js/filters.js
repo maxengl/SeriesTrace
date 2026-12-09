@@ -48,21 +48,35 @@ const Filters = (() => {
     return out;
   }
 
+  /** k-kleinste (0-basiert) Abweichung |x − med| im sortierten Fenster win – ohne Sortieren.
+   *  Links vom Median wachsen die Abstände nach links, rechts nach rechts: zwei sortierte Folgen,
+   *  daraus per Binärsuche das k-kleinste Element (O(log m) statt O(m log m)). */
+  function kthDev(win, med, c, k) {
+    const m = win.length, na = c, nb = m - c;
+    const L = (i) => med - win[c - 1 - i], R = (i) => win[c + i] - med;
+    let lo = Math.max(0, k + 1 - nb), hi = Math.min(k + 1, na);
+    while (lo < hi) {
+      const x = (lo + hi) >> 1, y = k + 1 - x;
+      if (y > 0 && L(x) < R(y - 1)) lo = x + 1; else hi = x;
+    }
+    const x = lo, y = k + 1 - x;
+    return Math.max(x > 0 ? L(x - 1) : -Infinity, y > 0 ? R(y - 1) : -Infinity);
+  }
+
   /** Hampel-Filter: Ausreißer (> nsig · robuste Streuung vom lokalen Median) durch Median ersetzen */
   function hampel(v, k, nsig) {
     k = Math.min(k, MAX_SORT_WIN);
     const n = v.length, out = new Float64Array(v), h = k >> 1, win = [];
     let lo = 0, hi = -1, replaced = 0;
-    const dev = new Float64Array(k);
     for (let i = 0; i < n; i++) {
       const a = Math.max(0, i - h), b = Math.min(n - 1, i + h);
       while (hi < b) insSorted(win, v[++hi]);
       while (lo < a) remSorted(win, v[lo++]);
       const med = medOf(win), m = win.length;
-      for (let j = 0; j < m; j++) dev[j] = Math.abs(win[j] - med);
-      const d = dev.subarray(0, m).sort();
-      const mad = m % 2 ? d[(m - 1) >> 1] : (d[m / 2 - 1] + d[m / 2]) / 2;
-      if (Math.abs(v[i] - med) > nsig * 1.4826 * mad && mad > 0) { out[i] = med; replaced++; }
+      let c = 0, cHi = m;                             // erste Position mit win[c] >= med
+      while (c < cHi) { const q = (c + cHi) >> 1; if (win[q] < med) c = q + 1; else cHi = q; }
+      const mad = m % 2 ? kthDev(win, med, c, (m - 1) >> 1) : (kthDev(win, med, c, m / 2 - 1) + kthDev(win, med, c, m / 2)) / 2;
+      if (mad > 0 && Math.abs(v[i] - med) > nsig * 1.4826 * mad) { out[i] = med; replaced++; }
     }
     out.replaced = replaced;
     return out;
@@ -228,8 +242,8 @@ const Filters = (() => {
       if (dur >= minDur) list.push({ t0: e.t0, t1: e.t1, i0: e.i0, i1: e.i1, dur, ext: vals[e.best], extT: t[e.best] });
       if (list.length >= 20000) break;
     }
-    return { events: list, band, truncated: list.length >= 20000 };
+    return { hampel, kthDev, events: list, band, truncated: list.length >= 20000 };
   }
 
-  return { apply, events, points, movingAverage };
+  return { apply, events, points, movingAverage, hampel };
 })();

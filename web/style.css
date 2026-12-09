@@ -331,6 +331,29 @@ label.dis { opacity: .45; }
 .busy-sub { color: var(--muted); font-size: 12px; margin-top: 4px; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #busy.spin .busy-pct { visibility: hidden; }
 #busyCancel { margin-top: 14px; }
+
+/* Ladeanzeige für Rechenarbeiten: klassischer Kreis aus 12 Strichen, der sich schrittweise dreht */
+.spin { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px;
+  background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px 7px 10px;
+  box-shadow: 0 6px 22px rgba(0,0,0,.14); font-size: 13px; pointer-events: none; }
+.spin[hidden] { display: none; }
+.spin-ring { position: relative; width: 22px; height: 22px; will-change: transform; animation: spin-rot 1s steps(12) infinite; }
+.spin-ring i { position: absolute; left: 10px; top: 0; width: 2.4px; height: 6.5px; border-radius: 2px; background: #111;
+  transform-origin: 1.2px 11px; }
+.spin-ring i:nth-child(1)  { transform: rotate(0deg);   opacity: 1; }
+.spin-ring i:nth-child(2)  { transform: rotate(-30deg);  opacity: .9; }
+.spin-ring i:nth-child(3)  { transform: rotate(-60deg);  opacity: .8; }
+.spin-ring i:nth-child(4)  { transform: rotate(-90deg);  opacity: .7; }
+.spin-ring i:nth-child(5)  { transform: rotate(-120deg); opacity: .6; }
+.spin-ring i:nth-child(6)  { transform: rotate(-150deg); opacity: .5; }
+.spin-ring i:nth-child(7)  { transform: rotate(-180deg); opacity: .42; }
+.spin-ring i:nth-child(8)  { transform: rotate(-210deg); opacity: .35; }
+.spin-ring i:nth-child(9)  { transform: rotate(-240deg); opacity: .28; }
+.spin-ring i:nth-child(10) { transform: rotate(-270deg); opacity: .22; }
+.spin-ring i:nth-child(11) { transform: rotate(-300deg); opacity: .17; }
+.spin-ring i:nth-child(12) { transform: rotate(-330deg); opacity: .12; }
+@keyframes spin-rot { to { transform: rotate(360deg); } }
+body.working, body.working * { cursor: progress !important; }
 .set-info { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.5; }
 .set-info b { font-variant-numeric: tabular-nums; }
 #setDlg .row label:first-child { width: 110px; }

@@ -106,7 +106,7 @@ function buildReportHTML(cfg) {
       const evs = c.hlRes ? c.hlRes.events.filter((e) => e.t1 >= a && e.t0 <= b) : null;
       if (!st) return `<tr><td class="l"><i class="sw" style="background:${c.color}"></i>${esc(c.name)}</td><td>${esc(c.unit || '')}</td><td colspan="${land ? 8 : 7}" class="muted l">keine Werte im Zeitraum</td></tr>`;
       return `<tr><td class="l"><i class="sw" style="background:${c.color}"></i>${esc(c.name)}</td><td>${esc(c.unit || '')}</td>
-        <td>${fmtNum(st.mn)}</td><td>${fmtNum(st.mx)}</td><td>${fmtNum(st.mean)}</td>${land ? `<td>${fmtNum(st.median)}</td>` : ''}<td>${fmtNum(st.std)}</td>
+        <td>${fmtNum(st.mn)}</td><td>${fmtNum(st.mx)}</td><td>${fmtCalc(st.mean)}</td>${land ? `<td>${fmtCalc(st.median)}</td>` : ''}<td>${fmtCalc(st.std)}</td>
         <td>${av == null ? '–' : fmtNum(av) + ' %'}</td><td>${evs ? `${evs.length}` : '–'}</td></tr>`;
     }).join('');
     parts.push(`<section class="avoid"><h2>Kennzahlen</h2><table class="grid">
@@ -147,7 +147,7 @@ function buildReportHTML(cfg) {
       });
       if (!T.ok) continue;
       const head = T.header.slice(2).filter((h) => h.text !== 'Datenqualität').map((h) => `<th>${esc(h.text).replace(/ – /, '<br>')}${h.unit ? `<br><span class="muted">[${esc(h.unit)}]</span>` : ''}</th>`).join('');
-      const body = T.rows.slice(0, 400).map((r) => `<tr><td class="l nw">${fmtDT(r.s, false)}</td><td class="l nw">${fmtDT(r.e - 1000, false)}</td>${r.cells.map((v) => `<td>${fmtNum(v)}</td>`).join('')}<td class="l small">${r.hint === 'OK' ? '' : esc(r.hint)}</td></tr>`).join('');
+      const body = T.rows.slice(0, 400).map((r) => `<tr><td class="l nw">${fmtDT(r.s, false)}</td><td class="l nw">${fmtDT(r.e - 1000, false)}</td>${r.cells.map((v) => `<td>${fmtCalc(v)}</td>`).join('')}<td class="l small">${r.hint === 'OK' ? '' : esc(r.hint)}</td></tr>`).join('');
       parts.push(`<section class="${g ? '' : 'newpage'}"><h2>${g ? '' : 'Intervallwerte – '}${esc(ivLabel)}${g ? ' (Fortsetzung)' : ''}</h2>
         <table class="grid small"><thead><tr><th class="l">Beginn</th><th class="l">Ende</th>${head}<th class="l">Hinweis</th></tr></thead><tbody>${body}</tbody></table>
         ${T.rows.length > 400 ? '<p class="foot">… gekürzt auf 400 Zeilen – vollständige Daten über den CSV-Export.</p>' : ''}

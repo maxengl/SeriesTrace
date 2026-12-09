@@ -26,4 +26,4 @@ jobs:
         shell: bash
         run: |
           for f in web/js/*.js; do node --check "$f"; done
-          node --test tests/formula.test.js
+          node --test tests/formula.test.js tests/filters.test.js

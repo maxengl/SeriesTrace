@@ -197,7 +197,7 @@ function drawBase() {
     for (let v = Math.ceil(min / stepV) * stepV; v <= max + stepV * 1e-9; v += stepV) {
       const y = Math.round(yPix(ac._y, v)) + 0.5;
       ctx.beginPath(); ctx.moveTo(P.x, y); ctx.lineTo(P.x + P.w, y); ctx.stroke();
-      ctx.fillText(fmtNum(Math.abs(v) < stepV * 1e-9 ? 0 : v), P.x - 8, y);
+      ctx.fillText(fmtTick(Math.abs(v) < stepV * 1e-9 ? 0 : v), P.x - 8, y);
     }
     ctx.fillStyle = ac.color; ctx.fillRect(P.x - 3, P.y, 3, P.h);
     ctx.textAlign = 'left'; ctx.fillStyle = '#111';

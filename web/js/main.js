@@ -126,7 +126,7 @@ async function openFolder(folder) {
     updateRangeUI();
     scheduleBase();
     scheduleStats();
-    if (DT.open) { fillDetailSelect(); updateDetail(); }
+    if (DT.open) { fillDetailSelect(); updateDetailSpin(); }
   } catch (e) {
     setStatus('Fehler: ' + e.message);
     toast('Ordner konnte nicht geladen werden', e.message);
@@ -164,22 +164,35 @@ function updateSetInfo() {
   }
   $('setInfo').innerHTML = `Dieser Rechner: <b>${SYS.cores} ${SYS.cores === 1 ? 'Kern' : 'Kerne'}</b>${mem}<br>${used}`;
 }
+function updateDecInfo() {
+  const keep = DECIMALS;
+  setDecimals($('setDec').value);
+  $('setDecInfo').innerHTML = `Beispiel – Messwert: <b>${fmtNum(12.3456789)}</b> · ${fmtNum(1234.56789)} · ${fmtNum(0.0123456)}<br>`
+    + `Berechnet (z. B. Mittelwert): <b>${fmtCalc(12.3456789)}</b> · ${fmtCalc(1234.56789)} · ${fmtCalc(0.0123456)}`;
+  DECIMALS = keep;
+}
 async function openSettings() {
   try { SYS = (await api('/api/info')).system || SYS; } catch (e) { /* letzte bekannte Werte */ }
   const p = S.settings.perf || {};
   $('setPar').checked = !!p.parallel;
   $('setCores').value = p.cores || '';
+  $('setDec').value = S.settings.decimals ?? '';
   updateSetInfo();
+  updateDecInfo();
   $('setDlg').showModal();
 }
 $('btnSettings').onclick = openSettings;
 $('setPar').onchange = updateSetInfo;
 $('setCores').oninput = updateSetInfo;
+$('setDec').onchange = updateDecInfo;
 $('setDlg').addEventListener('close', () => {
   if ($('setDlg').returnValue !== 'ok') return;
   const c = parseInt($('setCores').value, 10);
   S.settings.perf = { parallel: $('setPar').checked, cores: c > 0 ? c : null };
+  S.settings.decimals = $('setDec').value === '' ? null : +$('setDec').value;
+  setDecimals(S.settings.decimals);
   saveSettings();
+  renderLegend(); updateStats(); updateDetailSoon(); scheduleOver();
   setStatus(S.settings.perf.parallel ? `Mehrere Kerne: ${effectiveCores(S.settings.perf.cores)} – gilt ab dem nächsten Laden.` : 'Einlesen auf einem Kern.');
 });
 
@@ -235,14 +248,17 @@ function calcStats(c, a, b) {
     first: v[lo], last: v[hi - 1], delta: v[hi - 1] - v[lo] };
 }
 
-const STAT_COLS = [
-  ['n', 'Anzahl', 'Anzahl Werte im Bereich'],
-  ['mn', 'Minimum', ''], ['mx', 'Maximum', ''], ['range', 'Spannweite', 'Maximum − Minimum'],
-  ['mean', 'Mittelwert', 'Arithmetischer Mittelwert'], ['median', 'Median', ''],
-  ['std', 'Std.-Abw.', 'Empirische Standardabweichung (n−1)'],
-  ['tw', 'Zeitgew. Mittel', 'Zeitgewichteter Mittelwert (Trapezregel) – sinnvoll bei unregelmäßigen Messintervallen'],
+const STAT_COLS = [            // [Schlüssel, Spaltenname, Erklärung, berechnet (eine Nachkommastelle mehr)]
+  ['n', 'Anzahl', 'Anzahl Messwerte zwischen den Linealen A und B'],
+  ['mn', 'Minimum', 'Kleinster Wert im Bereich – Zeitpunkt im Tooltip der Zelle'],
+  ['mx', 'Maximum', 'Größter Wert im Bereich – Zeitpunkt im Tooltip der Zelle'],
+  ['range', 'Spannweite', 'Maximum − Minimum'],
+  ['mean', 'Mittelwert', 'Arithmetischer Mittelwert: Summe der Werte geteilt durch ihre Anzahl', true],
+  ['median', 'Median', 'Mittlerer Wert der sortierten Werte – unempfindlich gegen Ausreißer', true],
+  ['std', 'Std.-Abw.', 'Empirische Standardabweichung (n−1): typische Abweichung vom Mittelwert', true],
+  ['tw', 'Zeitgew. Mittel', 'Zeitgewichteter Mittelwert (Trapezregel) – sinnvoll bei unregelmäßigen Messintervallen', true],
   ['first', 'Startwert', 'Erster Wert im Bereich'], ['last', 'Endwert', 'Letzter Wert im Bereich'],
-  ['delta', 'Δ Ende−Start', ''],
+  ['delta', 'Δ Ende−Start', 'Endwert − Startwert, z. B. Zuwachs eines Zählers'],
 ];
 
 let statsTimer = 0;
@@ -263,7 +279,7 @@ function updateStats() {
     STAT_COLS.forEach(([k], i) => {
       const td = ref.stats[i];
       if (!st) { td.textContent = '–'; td.title = ''; return; }
-      td.textContent = k === 'n' ? st.n.toLocaleString('de-DE') : fmtNum(st[k]);
+      td.textContent = k === 'n' ? st.n.toLocaleString('de-DE') : STAT_COLS[i][3] ? fmtCalc(st[k]) : fmtNum(st[k]);
       td.title = k === 'mn' ? 'am ' + fmtDT(st.mnT) : k === 'mx' ? 'am ' + fmtDT(st.mxT) : '';
     });
   }
@@ -288,9 +304,9 @@ function copyStats() {
 function renderLegend() {
   const thead = $('legendTable').tHead, tbody = $('legendTable').tBodies[0];
   const extra = S.ana.on
-    ? STAT_COLS.map(([, l, tip]) => `<th title="${esc(tip)}">${l}</th>`).join('')
-    : '<th>Werte</th><th title="Typisches Messintervall (Median)">Intervall</th><th class="l">Erster Zeitstempel</th><th class="l">Letzter Zeitstempel</th><th title="Anzahl Dateien, in denen die Kurve vorkommt">Dateien</th>';
-  thead.innerHTML = `<tr><th class="l" title="Ein-/Ausblenden"></th><th class="l" title="Farbe"></th><th class="l" title="Filter / Ereignisse"></th><th class="l">Kurve</th><th title="Wert am Lineal">Wert</th>${extra}</tr>`;
+    ? STAT_COLS.map(([, l, tip]) => `<th data-tip="${esc(l)}|${esc(tip)}">${l}</th>`).join('')
+    : '<th data-tip="Werte|Anzahl Messwerte der Kurve (alle Dateien)">Werte</th><th data-tip="Intervall|Typisches Messintervall (Median der Zeitabstände)">Intervall</th><th class="l" data-tip="Erster Zeitstempel|Ältester Wert der Kurve">Erster Zeitstempel</th><th class="l" data-tip="Letzter Zeitstempel|Neuester Wert der Kurve">Letzter Zeitstempel</th><th data-tip="Dateien|Anzahl Dateien, in denen die Kurve vorkommt">Dateien</th>';
+  thead.innerHTML = `<tr><th class="l" title="Ein-/Ausblenden"></th><th class="l" title="Farbe"></th><th class="l" title="Filter / Ereignisse"></th><th class="l">Kurve</th><th data-tip="Wert|Wert am Lineal (Mauszeiger) bzw. an der Markierung">Wert</th>${extra}</tr>`;
   tbody.textContent = '';
   S.rowRefs.clear();
   const ac = axisCurve();
@@ -359,7 +375,7 @@ $('legendTable').addEventListener('click', (e) => {
   if (!c.visible) setVisible(c, true);
   S.activeId = c.id;
   if (S.axisMode === 'common') { S.axisMode = S.settings.axisMode = 'individual'; $('selAxis').value = 'individual'; }
-  if (DT.open) { DT.id = c.id; $('dCurve').value = c.id; updateDetail(); }
+  if (DT.open) { DT.id = c.id; $('dCurve').value = c.id; updateDetailSpin(); }
   renderLegend(); scheduleBase();
 });
 $('legendTable').addEventListener('dblclick', (e) => {
@@ -677,6 +693,7 @@ document.body.classList.add('no-data');
   for (const [id, key] of Object.entries(OPT_MAP)) $(id).checked = !!S.opt[key];
   $('selAxis').value = S.axisMode;
   setYMode(S.settings.yMode || 'auto');
+  setDecimals(S.settings.decimals);
   $('chkRecursive').checked = !!S.settings.recursive;
   if (S.settings.chartH) $('chartWrap').style.height = S.settings.chartH + 'px';
   // Beim Start wird bewusst kein Ordner geöffnet – der zuletzt verwendete dient nur als Startpunkt im Ordnerdialog

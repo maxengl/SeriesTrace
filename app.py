@@ -31,7 +31,7 @@ import parallel
 from csvdata import CsvFolderSource, LoadCancelled, preview_file
 
 APP_NAME = "SeriesTrace"
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 WEB_DIR = os.path.join(BASE_DIR, "web")

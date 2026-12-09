@@ -92,7 +92,7 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`
   10 Messwerten (8,6 Mio. Werte) mit ca. 180 MB Arbeitsspeicher.
 
 ### Mehrere Prozessorkerne (optional)
-Unter **Einstellungen** (Zahnrad oben rechts) lässt sich das Einlesen auf mehrere Kerne verteilen – **standardmäßig
+Unter **Einstellungen** (Zahnrad oben rechts, dort auch die Nachkommastellen) lässt sich das Einlesen auf mehrere Kerne verteilen – **standardmäßig
 aus**. Große Dateien (ab 16 MB) werden dann an Zeilengrenzen in Blöcke geteilt und von Hilfsprozessen gleichzeitig
 gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern.
 - **Anzahl Kerne:** leer = automatisch die Hälfte der Kerne; eine eingegebene Zahl wird so begrenzt, dass immer
@@ -124,16 +124,23 @@ gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern.
 - **Lineal:** folgt der Maus und zeigt Zeitstempel und Werte aller Kurven, dazu die Datei, aus der der jeweilige
   Wert stammt. Ein Sprung aus der Ereignisliste setzt eine Markierung (Klick ins Diagramm oder Esc entfernt sie).
 - **Bereichsanalyse:** zwei Lineale A/B, Statistik je Kurve (Min/Max mit Zeitpunkt, Mittelwert, Median,
-  Standardabweichung, zeitgewichteter Mittelwert, Start/Ende/Δ), nach Excel kopierbar.
+  Standardabweichung, zeitgewichteter Mittelwert, Start/Ende/Δ), nach Excel kopierbar. Jede Spaltenüberschrift
+  erklärt per Tooltip, was berechnet wird.
 - **Filter je Kurve** (eigener Dialog, in der Legende über das Wellen-Symbol): Ausreißer entfernen (Hampel), gleitender Mittelwert/Median, Tiefpass PT1 (optional ohne Zeitverzug),
-  Savitzky-Golay. Das Original bleibt erhalten und wird blass mitgezeichnet.
+  Savitzky-Golay. Das Original bleibt erhalten und wird blass mitgezeichnet. Der Ausreißerfilter berechnet die
+  robuste Streuung je Fenster ohne Sortieren und bleibt auch bei Millionen Werten schnell.
 - **Ereignisse je Kurve** (eigener Dialog, in der Legende über das Warn-Symbol) – Regeln, die auffällige Abschnitte erkennen und markieren: Grenzwerte, Abweichung von Sollwert / gleitendem Mittelwert / anderer Kurve (% oder absolut),
   schnelle Änderung. Mindestdauer und Zusammenfassen gegen Flattern.
 - **Berechnete Kurven (Formel):** z. B. `[Vorlauf] - [Rücklauf]`, `[Spannung] * [Strom] / 1000`,
   `if([Motor] > 0.5; [Durchfluss]; 0)`. Funktionen: abs, sqrt, ln, log10, exp, round, floor, ceil, min, max, if.
 - **Analyse** (Seitenleiste je Kurve): Kennzahlen (Perzentile, Variationskoeffizient, Verfügbarkeit, Integral), Verteilung,
   Dauerlinie (zeitgewichtet, schnell auch bei Millionen Werten), Tagesgang (alle Tage übereinander, frei wählbarer Tagesbeginn), XY-Vergleich mit
-  Ausgleichsgerade und R², Ereignisliste mit Sprung zur Stelle.
+  Ausgleichsgerade und R², Ereignisliste mit Sprung zur Stelle. Jede Kennzahl erklärt sich per Tooltip.
+- **Ladeanzeige:** Dauert eine Berechnung (Filter, Ereignisse, Formel, Analyse) bei großen Datenmengen etwas länger,
+  erscheint oben ein drehender Kreis mit Hinweis, was gerade berechnet wird.
+- **Nachkommastellen** (Einstellungen → Anzeige): automatisch oder fest 0–6. Gilt für Messwerte in Lineal, Legende,
+  Analyse und Bericht; berechnete Größen (Mittelwert, Median, Standardabweichung, Integral …) erhalten eine Stelle
+  mehr. Achsenbeschriftung und CSV-Export (eigene Einstellung) bleiben davon unberührt.
 
 ### Ergebnisse
 - **Export (CSV):** Rohwerte oder Intervallwerte (Minute, 15 Minuten, Stunde, Tag, Woche, Monat, Jahr) –
@@ -158,7 +165,7 @@ gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern.
 ---
 
 ## EXE erstellen
-**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.2.0 && git push origin v3.2.0`. GitHub Actions testet,
+**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.3.0 && git push origin v3.3.0`. GitHub Actions testet,
 baut die EXE und legt ein Release mit ZIP-Datei an (`.github/workflows/release.yml`).
 
 **Lokal:**
@@ -178,7 +185,7 @@ wie die SignPath Foundation. Firmenname/Copyright der Datei-Eigenschaften: `vers
 Tests (laufen bei jedem Push automatisch, siehe `.github/workflows/ci.yml`):
 ```
 python -m unittest discover -s tests -v
-node --test tests/formula.test.js
+node --test tests/formula.test.js tests/filters.test.js
 ```
 Hinweise zum Mitwirken: `CONTRIBUTING.md`, Änderungen: `CHANGELOG.md`, Sicherheit: `SECURITY.md`.
 

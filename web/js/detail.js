@@ -150,7 +150,7 @@ function readCurveDlg(c) {
   void c;
 }
 
-function applyCurveDlg() {
+async function applyCurveDlg() {
   const c = S.curves.find((x) => x.id === CD.id);
   if (!c) return;
   const cfg = readCurveDlg(c);
@@ -158,8 +158,10 @@ function applyCurveDlg() {
   c.cfg = cfg;
   S.settings.curveCfg[c.name] = cfg;
   saveSettings();
-  if (filterChanged) recomputeCurve(c);
-  afterCurveChange();
+  await Spin.run(filterChanged ? 'Filter wird berechnet …' : 'Ereignisse werden gesucht …', () => {
+    if (filterChanged) recomputeCurve(c);
+    afterCurveChange();
+  }, c.n);
   updateCurveDlgVis(c);
 }
 
@@ -172,7 +174,7 @@ $('curveDlg').addEventListener('change', (e) => {
   if (e.target.id === 'cdCurve') { CD.id = +e.target.value; loadCurveDlg(S.curves.find((x) => x.id === CD.id)); return; }
   clearTimeout(CD.timer); applyCurveDlg();
 });
-$('cdReset').onclick = () => {
+$('cdReset').onclick = async () => {
   const c = S.curves.find((x) => x.id === CD.id);
   const d = defaultCfg();
   if ($('curveDlg').dataset.mode === 'hl') c.cfg = { ...c.cfg, hl: d.hl };   // nur den Teil dieses Dialogs
@@ -180,8 +182,7 @@ $('cdReset').onclick = () => {
   if (JSON.stringify(c.cfg) === JSON.stringify(d)) delete S.settings.curveCfg[c.name];
   else S.settings.curveCfg[c.name] = c.cfg;
   saveSettings();
-  recomputeCurve(c);
-  afterCurveChange();
+  await Spin.run('Wird zurückgesetzt …', () => { recomputeCurve(c); afterCurveChange(); }, c.n);
   loadCurveDlg(c);
 };
 
@@ -197,7 +198,7 @@ function openDetail(id) {
   const c = S.curves.find((x) => x.id === id) || axisCurve() || S.curves[0];
   DT.id = c.id;
   fillDetailSelect();
-  updateDetail();
+  updateDetailSpin();
 }
 function closeDetail() {
   DT.open = false;
@@ -209,7 +210,14 @@ function fillDetailSelect() {
   $('dCurve').innerHTML = S.curves.map((x) => `<option value="${x.id}">${esc(x.name)}${x.unit ? ' [' + esc(x.unit) + ']' : ''}</option>`).join('');
   if (DT.id != null) $('dCurve').value = DT.id;
 }
-function updateDetailSoon() { if (DT.open) { clearTimeout(DT.timer); DT.timer = setTimeout(updateDetail, 150); } }
+function updateDetailSoon() { if (DT.open) { clearTimeout(DT.timer); DT.timer = setTimeout(updateDetailSpin, 150); } }
+/** Analyse neu berechnen – bei vielen Werten mit Ladeanzeige */
+function updateDetailSpin() {
+  const c = DT.open && S.view && S.curves.find((x) => x.id === DT.id);
+  if (!c || !c.t) return;
+  const { a, b } = detailRange();
+  return Spin.run('Analyse wird berechnet …', updateDetail, ub(c.t, b) - lb(c.t, a));
+}
 S.listeners.push(updateDetailSoon);
 
 function detailRange() {
@@ -224,7 +232,7 @@ function updateDetail() {
   const { a, b, label } = detailRange();
   $('dRange').textContent = `${label}: ${fmtDT(a)} – ${fmtDT(b)} (${fmtDur(b - a)})${c.vf ? ' · gefilterte Werte' : ''}`;
   const v = dv(c), lo = lb(c.t, a), hi = ub(c.t, b);
-  const sorted = v.slice(lo, hi).sort();
+  const sorted = DT.tab === 'kpi' || DT.tab === 'hist' ? v.slice(lo, hi).sort() : null;   // nur wenn gebraucht
   const st = calcStats(c, a, b);
   if (DT.tab === 'kpi') renderKpi(c, st, sorted, lo, hi, a, b);
   if (DT.tab === 'hist') renderHist(c, st, sorted);
@@ -246,6 +254,25 @@ function pctl(sorted, p) {
   return i + 1 < n ? sorted[i] + f * (sorted[i + 1] - sorted[i]) : sorted[i];
 }
 
+/** Erklärungen zu den Kennzahlen (Tooltip auf der Bezeichnung) */
+const KPI_TIPS = {
+  'Anzahl Werte': 'Messwerte im gewählten Bereich. „Erwartet“ ergibt sich aus dem typischen Messintervall; die Verfügbarkeit zeigt, wie lückenlos die Daten sind.',
+  'Minimum': 'Kleinster Wert im Bereich und der Zeitpunkt, an dem er auftrat.',
+  'Maximum': 'Größter Wert im Bereich und der Zeitpunkt, an dem er auftrat.',
+  'Spannweite': 'Maximum minus Minimum.',
+  'Mittelwert': 'Arithmetischer Mittelwert: Summe aller Werte geteilt durch ihre Anzahl. Jeder Wert zählt gleich – unabhängig vom Zeitabstand.',
+  'Zeitgew. Mittelwert': 'Jeder Wert zählt so lange, wie er gilt (Trapezregel). Bei unregelmäßigen Messintervallen aussagekräftiger als der einfache Mittelwert.',
+  'Median': 'Mittlerer Wert der sortierten Werte: die Hälfte liegt darunter, die Hälfte darüber. Unempfindlich gegen Ausreißer.',
+  'Standardabweichung': 'Typische Abweichung der Werte vom Mittelwert (empirisch, n−1). Maß für die Streuung.',
+  'Variationskoeffizient': 'Standardabweichung im Verhältnis zum Mittelwert in %. Macht die Streuung unterschiedlich großer Signale vergleichbar.',
+  'Perzentile P5 / P25 / P75 / P95': 'Unter P5 liegen 5 % der Werte, unter P25 ein Viertel, unter P75 drei Viertel, unter P95 95 %.',
+  'Interquartilsabstand': 'P75 minus P25: Bereich, in dem die mittlere Hälfte der Werte liegt. Robustes Streuungsmaß.',
+  'Start- / Endwert / Δ': 'Erster und letzter Wert im Bereich und ihre Differenz (Ende − Start), z. B. Zuwachs eines Zählers.',
+  'Integral über die Zeit': 'Fläche unter der Kurve (Trapezregel), umgerechnet auf Stunden bzw. Tage – z. B. Durchfluss in m³/h ergibt die Menge in m³.',
+  'Abgedeckte Zeit': 'Zeit zwischen dem ersten und dem letzten Wert im Bereich.',
+  'Ereignisse': 'Anzahl und Gesamtdauer der erkannten Ereignisse im Bereich sowie ihr Anteil an der Zeit.',
+};
+
 function renderKpi(c, st, sorted, lo, hi, a, b) {
   const u = c.unit ? ' ' + esc(c.unit) : '';
   const rows = [];
@@ -258,16 +285,16 @@ function renderKpi(c, st, sorted, lo, hi, a, b) {
   rows.push(['Minimum', `${fmtNum(st.mn)}${u} <span class="muted">am ${fmtDT(st.mnT)}</span>`]);
   rows.push(['Maximum', `${fmtNum(st.mx)}${u} <span class="muted">am ${fmtDT(st.mxT)}</span>`]);
   rows.push(['Spannweite', fmtNum(st.range) + u]);
-  rows.push(['Mittelwert', fmtNum(st.mean) + u]);
-  rows.push(['Zeitgew. Mittelwert', fmtNum(st.tw) + u]);
-  rows.push(['Median', fmtNum(st.median) + u]);
-  rows.push(['Standardabweichung', fmtNum(st.std) + u]);
-  rows.push(['Variationskoeffizient', st.mean ? fmtNum(st.std / Math.abs(st.mean) * 100) + ' %' : '–']);
-  rows.push(['Perzentile P5 / P25 / P75 / P95', [0.05, 0.25, 0.75, 0.95].map((p) => fmtNum(pctl(sorted, p))).join(' / ') + u]);
-  rows.push(['Interquartilsabstand', fmtNum(pctl(sorted, 0.75) - pctl(sorted, 0.25)) + u]);
+  rows.push(['Mittelwert', fmtCalc(st.mean) + u]);
+  rows.push(['Zeitgew. Mittelwert', fmtCalc(st.tw) + u]);
+  rows.push(['Median', fmtCalc(st.median) + u]);
+  rows.push(['Standardabweichung', fmtCalc(st.std) + u]);
+  rows.push(['Variationskoeffizient', st.mean ? fmtCalc(st.std / Math.abs(st.mean) * 100) + ' %' : '–']);
+  rows.push(['Perzentile P5 / P25 / P75 / P95', [0.05, 0.25, 0.75, 0.95].map((p) => fmtCalc(pctl(sorted, p))).join(' / ') + u]);
+  rows.push(['Interquartilsabstand', fmtCalc(pctl(sorted, 0.75) - pctl(sorted, 0.25)) + u]);
   rows.push(['Start- / Endwert / Δ', `${fmtNum(st.first)} / ${fmtNum(st.last)} / ${fmtNum(st.delta)}${u}`]);
   const iu = !c.unit ? '' : /\/h$/.test(c.unit) ? c.unit.replace(/\/h$/, '') : /\/d$/.test(c.unit) ? '' : c.unit + '·h';
-  rows.push(['Integral über die Zeit', fmtNum(/\/d$/.test(c.unit || '') ? integ / D : integ / 36e5) + (iu ? ' ' + esc(iu) : (c.unit ? ' ' + esc(c.unit.replace(/\/d$/, '')) : ' (Wert × h)'))
+  rows.push(['Integral über die Zeit', fmtCalc(/\/d$/.test(c.unit || '') ? integ / D : integ / 36e5) + (iu ? ' ' + esc(iu) : (c.unit ? ' ' + esc(c.unit.replace(/\/d$/, '')) : ' (Wert × h)'))
     + ' <span class="muted">z. B. Durchfluss m³/h → Menge m³</span>']);
   rows.push(['Abgedeckte Zeit', fmtDur(covered)]);
   if (c.hlRes) {
@@ -275,7 +302,7 @@ function renderKpi(c, st, sorted, lo, hi, a, b) {
     const tot = evs.reduce((s, e) => s + Math.min(e.t1 + (c.dt || 0), b) - Math.max(e.t0, a), 0);
     rows.push(['Ereignisse', `${evs.length} Ereignis(se), ${fmtDur(tot)} (${(tot / (b - a) * 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} % der Zeit)`]);
   }
-  $('dKpi').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+  $('dKpi').innerHTML = rows.map(([k, v]) => `<tr><th${KPI_TIPS[k] ? ` data-tip="${esc(k)}|${esc(KPI_TIPS[k])}"` : ''}>${k}</th><td>${v}</td></tr>`).join('');
 }
 
 function prepCanvas(cv, hgt, wOverride) {
@@ -306,7 +333,7 @@ function renderHist(c, st, sorted, cv = $('dHist'), wO = 0, hO = 260, silent = f
   for (let p = 0; p <= maxC / n * 100 + 1e-9; p += yStep) {
     const y = T + ph - p / (maxC / n * 100) * ph;
     ctx.beginPath(); ctx.moveTo(L, y + 0.5); ctx.lineTo(L + pw, y + 0.5); ctx.stroke();
-    ctx.fillText(fmtNum(p) + ' %', L - 4, y);
+    ctx.fillText(fmtTick(p) + ' %', L - 4, y);
   }
   ctx.fillStyle = c.color;
   const bw = pw / nb;
@@ -317,7 +344,7 @@ function renderHist(c, st, sorted, cv = $('dHist'), wO = 0, hO = 260, silent = f
   });
   ctx.fillStyle = '#444'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   const xs = niceStep(nb * step, Math.max(2, pw / 70));
-  for (let x = Math.ceil(b0 / xs) * xs; x <= b0 + nb * step + 1e-9; x += xs) ctx.fillText(fmtNum(x), xv(x), T + ph + 6);
+  for (let x = Math.ceil(b0 / xs) * xs; x <= b0 + nb * step + 1e-9; x += xs) ctx.fillText(fmtTick(x), xv(x), T + ph + 6);
   const vline = (val, dash, col) => {
     ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(Math.round(xv(val)) + 0.5, T); ctx.lineTo(Math.round(xv(val)) + 0.5, T + ph); ctx.stroke();
@@ -327,7 +354,7 @@ function renderHist(c, st, sorted, cv = $('dHist'), wO = 0, hO = 260, silent = f
   vline(st.median, [4, 3], '#111');
   const band = c.hlRes && c.hlRes.band;
   if (band && band.kind === 'const') for (const val of [band.hi, band.lo]) if (val != null && val >= b0 && val <= b0 + nb * step) vline(val, [2, 2], c.cfg.hl.color);
-  if (!silent) $('dHistInfo').textContent = `${nb} Klassen à ${fmtNum(step)}${c.unit ? ' ' + c.unit : ''} · durchgezogen: Mittelwert ${fmtNum(st.mean)}, gestrichelt: Median ${fmtNum(st.median)} · ${n.toLocaleString('de-DE')} Werte`;
+  if (!silent) $('dHistInfo').textContent = `${nb} Klassen à ${fmtNum(step)}${c.unit ? ' ' + c.unit : ''} · durchgezogen: Mittelwert ${fmtCalc(st.mean)}, gestrichelt: Median ${fmtNum(st.median)} · ${n.toLocaleString('de-DE')} Werte`;
 }
 
 /** Dauerlinie, zeitgewichtet: jeder Wert zählt so lange, bis der nächste kommt.
@@ -373,7 +400,7 @@ function renderDuration(c, a, b, cv = $('dDur'), wO = 0, hO = 260) {
   const ys = niceStep(r.max - r.min, 5);
   for (let val = Math.ceil(r.min / ys) * ys; val <= r.max; val += ys) {
     ctx.beginPath(); ctx.moveTo(L, Math.round(yv(val)) + 0.5); ctx.lineTo(L + pw, Math.round(yv(val)) + 0.5); ctx.stroke();
-    ctx.fillText(fmtNum(val), L - 4, yv(val));
+    ctx.fillText(fmtTick(val), L - 4, yv(val));
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let p = 0; p <= 100; p += 25) {
@@ -414,7 +441,7 @@ function renderDayProfile(c, a, b) {
   const ys = niceStep(r.max - r.min, 5);
   for (let val = Math.ceil(r.min / ys) * ys; val <= r.max; val += ys) {
     ctx.beginPath(); ctx.moveTo(L, Math.round(yv(val)) + 0.5); ctx.lineTo(L + pw, Math.round(yv(val)) + 0.5); ctx.stroke();
-    ctx.fillText(fmtNum(val), L - 4, yv(val));
+    ctx.fillText(fmtTick(val), L - 4, yv(val));
   }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let hh = 0; hh <= 24; hh += 3) {
@@ -471,9 +498,9 @@ function renderXY(c, a, b) {
   const X = (x) => L + (x - rx.min) / (rx.max - rx.min) * pw, Y = (y) => T + (1 - (y - ry.min) / (ry.max - ry.min)) * ph;
   ctx.strokeStyle = '#ececec'; ctx.fillStyle = '#666'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const sY = niceStep(ry.max - ry.min, 5), sX = niceStep(rx.max - rx.min, Math.max(2, pw / 80));
-  for (let y = Math.ceil(ry.min / sY) * sY; y <= ry.max; y += sY) { ctx.beginPath(); ctx.moveTo(L, Math.round(Y(y)) + 0.5); ctx.lineTo(L + pw, Math.round(Y(y)) + 0.5); ctx.stroke(); ctx.fillText(fmtNum(y), L - 4, Y(y)); }
+  for (let y = Math.ceil(ry.min / sY) * sY; y <= ry.max; y += sY) { ctx.beginPath(); ctx.moveTo(L, Math.round(Y(y)) + 0.5); ctx.lineTo(L + pw, Math.round(Y(y)) + 0.5); ctx.stroke(); ctx.fillText(fmtTick(y), L - 4, Y(y)); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  for (let x = Math.ceil(rx.min / sX) * sX; x <= rx.max; x += sX) { ctx.beginPath(); ctx.moveTo(Math.round(X(x)) + 0.5, T); ctx.lineTo(Math.round(X(x)) + 0.5, T + ph); ctx.stroke(); ctx.fillText(fmtNum(x), X(x), T + ph + 6); }
+  for (let x = Math.ceil(rx.min / sX) * sX; x <= rx.max; x += sX) { ctx.beginPath(); ctx.moveTo(Math.round(X(x)) + 0.5, T); ctx.lineTo(Math.round(X(x)) + 0.5, T + ph); ctx.stroke(); ctx.fillText(fmtTick(x), X(x), T + ph + 6); }
   ctx.fillStyle = rgba(c.color, n > 5000 ? 0.15 : 0.45);
   const step = Math.max(1, Math.floor(xs.length / 30000));
   for (let i = 0; i < xs.length; i += step) { const y = ys[i]; if (y !== y) continue; ctx.fillRect(X(xs[i]) - 1.5, Y(y) - 1.5, 3, 3); }
@@ -486,7 +513,7 @@ function renderXY(c, a, b) {
   ctx.restore();
   ctx.fillStyle = '#444'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.fillText(`X: ${c.name}${c.unit ? ' [' + c.unit + ']' : ''}`, L + pw / 2, h - 1);
-  $('dXYInfo').innerHTML = `Y: <b>${esc(other.name)}</b> · ${n.toLocaleString('de-DE')} Wertepaare · Ausgleichsgerade y = ${fmtNum(slope)}·x ${icpt < 0 ? '−' : '+'} ${fmtNum(Math.abs(icpt))} · Bestimmtheitsmaß R² = <b>${fmtNum(r2)}</b>`
+  $('dXYInfo').innerHTML = `Y: <b>${esc(other.name)}</b> · ${n.toLocaleString('de-DE')} Wertepaare · Ausgleichsgerade y = ${fmtCalc(slope)}·x ${icpt < 0 ? '−' : '+'} ${fmtNum(Math.abs(icpt))} · Bestimmtheitsmaß R² = <b>${fmtNum(r2)}</b>`
     + ` <span class="muted">(1 = perfekter linearer Zusammenhang, 0 = keiner)</span>`;
 }
 function resampleDisplay(c, ts) {
@@ -525,14 +552,14 @@ $('dEv').addEventListener('click', (e) => {
   tr.classList.add('sel');
 });
 $('dClose').onclick = closeDetail;
-$('dCurve').onchange = () => { DT.id = +$('dCurve').value; updateDetail(); };
+$('dCurve').onchange = () => { DT.id = +$('dCurve').value; updateDetailSpin(); };
 $('dTabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');
   if (!b) return;
   DT.tab = b.dataset.tab;
   for (const x of $('dTabs').children) x.classList.toggle('on', x === b);
   for (const p of document.querySelectorAll('#detail [data-pane]')) p.hidden = p.dataset.pane !== DT.tab;
-  updateDetail();
+  updateDetailSpin();
 });
 
 function fmtDurShort(ms) {

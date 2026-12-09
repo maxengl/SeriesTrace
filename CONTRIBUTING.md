@@ -16,7 +16,7 @@ Beiträge sind willkommen – Fehlermeldungen, Ideen und Pull Requests.
 ## Vor einem Pull Request
 ```
 python -m unittest discover -s tests -v
-node --test tests/formula.test.js
+node --test tests/formula.test.js tests/filters.test.js
 ```
 
 ## Neue Version veröffentlichen

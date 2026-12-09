@@ -43,3 +43,24 @@ const Busy = (() => {
   }
   return { show, progress, hide };
 })();
+
+/* Kleine Ladeanzeige (drehender Kreis) für Rechenarbeiten, die etwas dauern – z. B. Filter, Ereignisse, Analyse.
+ * Die Drehung läuft als CSS-Animation auf der Grafikkarte weiter, auch während JavaScript rechnet. */
+const Spin = (() => {
+  const el = $('spin'), lbl = $('spinLbl');
+  let depth = 0;
+  const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+  /** fn ausführen; ab „work“ Werten (Standard: immer) mit Ladeanzeige */
+  async function run(label, fn, work = Infinity) {
+    if (work < 250000) return fn();                  // kleine Datenmengen: sofort, ohne Anzeige
+    depth++;
+    lbl.textContent = label;
+    el.hidden = false;
+    document.body.classList.add('working');
+    await paint();                                   // Anzeige erst sichtbar machen, dann rechnen
+    try { return await fn(); } finally {
+      if (--depth === 0) { el.hidden = true; document.body.classList.remove('working'); }
+    }
+  }
+  return { run };
+})();

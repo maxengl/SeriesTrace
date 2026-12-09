@@ -62,11 +62,23 @@ function parseClock(s) {
   const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s || '');
   return m ? (+m[1] * 3600 + +m[2] * 60 + +(m[3] || 0)) * 1000 : 0;
 }
-function fmtNum(v, grouping = false) {
+/* Nachkommastellen (Einstellungen): null = automatisch (nach Größe des Werts), sonst feste Anzahl 0–6 */
+let DECIMALS = null;
+function setDecimals(d) { DECIMALS = d === '' || d == null || d === 'auto' || !isFinite(+d) ? null : Math.max(0, Math.min(6, Math.round(+d))); }
+const autoDec = (v) => { const a = Math.abs(v); return a === 0 ? 0 : Math.max(0, Math.min(6, 4 - Math.floor(Math.log10(a)))); };
+/** Messwert anzeigen – mit eingestellter Anzahl Nachkommastellen; extra = zusätzliche Stellen für Berechnetes */
+function fmtNum(v, grouping = false, extra = 0) {
   if (v == null || !isFinite(v)) return '–';
-  const a = Math.abs(v);
-  const dec = a === 0 ? 0 : Math.max(0, Math.min(6, 4 - Math.floor(Math.log10(a))));
-  return v.toLocaleString('de-DE', { maximumFractionDigits: dec, useGrouping: grouping });
+  if (DECIMALS == null) return v.toLocaleString('de-DE', { maximumFractionDigits: Math.min(8, autoDec(v) + extra), useGrouping: grouping });
+  const d = Math.min(8, DECIMALS + extra);
+  return v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: grouping });
+}
+/** Berechnete Größen (Mittelwert, Streuung, Integral …): eine Nachkommastelle mehr als Messwerte */
+const fmtCalc = (v, grouping = false) => fmtNum(v, grouping, 1);
+/** Achsenbeschriftung: immer automatisch, damit Skalen kurz und lesbar bleiben */
+function fmtTick(v) {
+  if (v == null || !isFinite(v)) return '–';
+  return v.toLocaleString('de-DE', { maximumFractionDigits: autoDec(v), useGrouping: false });
 }
 /** Zahl aus Eingabefeld (Komma oder Punkt) */
 function parseNum(s) {

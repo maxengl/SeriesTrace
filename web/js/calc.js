@@ -35,9 +35,9 @@ function applyCalcCurves() {
   }
 }
 
-function refreshAfterCalc() {
-  applyCalcCurves();
-  recomputeHighlights();
+async function refreshAfterCalc() {
+  const work = S.curves.filter((c) => !c.calc).reduce((m, c) => Math.max(m, c.n || 0), 0);
+  await Spin.run('Formel wird berechnet …', () => { applyCalcCurves(); recomputeHighlights(); }, (S.settings.calc || []).length ? work : 0);
   renderLegend();
   scheduleBase();
   scheduleStats();

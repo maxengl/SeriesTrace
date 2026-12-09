@@ -65,7 +65,7 @@
     <button id="btnExport" class="ghost" data-tip="Export (CSV)|Rohwerte oder Intervallwerte (Minute bis Jahr) mit frei wählbarem Tagesbeginn und passender Kennzahl je Kurve"><svg><use href="#i-csv"/></svg><span class="t">Export</span></button>
     <button id="btnReport" class="ghost" data-tip="Bericht (PDF)|PDF-Bericht mit Diagramm, Kennzahlen, Ereignissen und Intervallwerten erzeugen"><svg><use href="#i-pdf"/></svg><span class="t">Bericht</span></button>
     <span class="vsep"></span>
-    <button id="btnSettings" class="ic flat" data-tip="Einstellungen|Leistung beim Einlesen (mehrere Prozessorkerne)"><svg><use href="#i-gear"/></svg></button>
+    <button id="btnSettings" class="ic flat" data-tip="Einstellungen|Nachkommastellen und Leistung beim Einlesen (mehrere Prozessorkerne)"><svg><use href="#i-gear"/></svg></button>
     <button id="btnHelp" class="ic flat" data-tip="Hilfe|Einführung und Tastenkürzel|F1"><svg><use href="#i-help"/></svg></button>
     <button id="btnFull" class="ic flat" data-tip="Vollbild|Fenster auf ganzen Bildschirm vergrößern|F11"><svg><use href="#i-full"/></svg></button>
   </div>
@@ -160,6 +160,8 @@
     <button class="link" id="emptyTour">Kurze Einführung ansehen</button>
   </div>
 </main>
+
+<div id="spin" class="spin" hidden role="status" aria-live="polite"><span class="spin-ring"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="spinLbl">Wird berechnet …</span></div>
 
 <div id="navWrap" data-tip="Übersicht|Gesamter Zeitraum im Kleinformat. Der helle Rahmen ist der angezeigte Ausschnitt: ziehen zum Verschieben, Ränder ziehen zum Vergrößern/Verkleinern, Klick daneben springt dorthin, Mausrad zoomt, Doppelklick zeigt alles.">
   <canvas id="cNav"></canvas>
@@ -342,6 +344,14 @@
 <dialog id="setDlg">
   <form method="dialog" class="dlg narrow">
     <h2>Einstellungen</h2>
+    <fieldset>
+      <legend>Anzeige</legend>
+      <div class="row"><label for="setDec">Nachkommastellen</label>
+        <select id="setDec" data-tip="Nachkommastellen|Anzahl Nachkommastellen für Messwerte in Lineal, Legende, Analyse und Bericht. Automatisch: je nach Größe des Werts. Berechnete Größen (Mittelwert, Standardabweichung, Integral …) erhalten eine Stelle mehr. Achsen und CSV-Export sind davon unabhängig.">
+          <option value="">automatisch</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+        </select></div>
+      <div id="setDecInfo" class="set-info"></div>
+    </fieldset>
     <fieldset>
       <legend>Leistung beim Einlesen</legend>
       <label class="chk" data-tip="Mehrere Kerne|Große Dateien (ab 16 MB) werden in Blöcke geteilt und von mehreren Hilfsprozessen gleichzeitig gelesen. Das Ergebnis ist identisch, nur schneller. Standard: aus."><input type="checkbox" id="setPar"> Mehrere Prozessorkerne nutzen</label>

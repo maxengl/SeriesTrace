@@ -1,5 +1,16 @@
 # Änderungen
 
+## 3.3.0 – 2026-12-09
+
+- **Behoben:** „Ausreißer entfernen“ (Hampel) konnte das Programm bei großen Datenmengen minutenlang blockieren
+  (je Wert wurde das ganze Fenster sortiert). Die robuste Streuung wird jetzt per Binärsuche bestimmt –
+  identisches Ergebnis, bei 4,8 Mio. Werten ca. 3 s statt geschätzt rund 50 s
+- **Ladeanzeige** (drehender Kreis mit Hinweistext) bei längeren Berechnungen: Filter, Ereignisse, Formeln, Analyse
+- **Tooltips** für alle Kennzahlen der Analyse und die Spalten der Bereichsanalyse bzw. Legende
+- **Nachkommastellen** einstellbar (Einstellungen → Anzeige: automatisch oder 0–6); berechnete Größen mit einer
+  Stelle mehr; Achsen bleiben automatisch
+- Analyse sortiert die Werte nur noch, wenn die gewählte Ansicht sie braucht
+
 ## 3.2.0 – 2026-12-09
 
 - **Schnelleres Einlesen:** Zeitstempel in festen Formaten werden direkt an festen Stellen gelesen (Datum je Tag nur
