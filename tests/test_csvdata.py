@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from csvdata import CsvFolderSource, TimeParser, parse_file, preview_file  # noqa: E402
+from csvdata import CsvFolderSource, LoadCancelled, TimeParser, parse_file, preview_file  # noqa: E402
 
 MIN = 60_000
 
@@ -258,6 +258,14 @@ class FolderTest(unittest.TestCase):
         self.assertEqual(byname["B"].conflicts, 1)                        # 20 vs. 99 -> Konflikt
         self.assertEqual(sorted(byname["A"].files), ["1.csv", "2.csv"])
         self.assertEqual(len(res["files"]), 3)
+
+    def test_cancel_keeps_previous_state(self):
+        src = CsvFolderSource()
+        src.load(self.dir, exclude=["3.csv"])
+        before = [c.name for c in src.curves]
+        with self.assertRaises(LoadCancelled):
+            src.load(self.dir, cancel=lambda: True)
+        self.assertEqual([c.name for c in src.curves], before)          # alter Stand bleibt erhalten
 
     def test_exclude_and_pattern(self):
         src = CsvFolderSource()

@@ -2,6 +2,11 @@
 
 ## 3.1.0 – 2026-12-09
 
+- **Laden abbrechen:** Schaltfläche „Abbrechen“ (oder Esc) in der Ladeanzeige; der bisherige Stand bleibt erhalten
+- Beim Start wird **kein Ordner automatisch geöffnet**; der zuletzt verwendete Ordner ist nur noch Startpunkt im
+  Ordnerdialog (Kommandozeile `--folder` öffnet weiterhin direkt)
+- Dialoge: Inhalt scrollt, die Schaltflächen bleiben unten sichtbar (u. a. „Dateien & Import“ bei kleinen Fenstern
+  oder Skalierung)
 - **Neue, kompakte Oberfläche:** Kopfzeile und Diagramm-Werkzeugleiste je in einer Zeile, ruhigere Schaltflächen,
   Segment-Schalter für Werkzeug und Zoomrichtung – die frühere Zeile „Ansicht“ entfällt, das Diagramm wird höher.
   In schmalen Fenstern (oder mit offener Analyse) bleiben nur die Symbole

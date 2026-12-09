@@ -330,6 +330,7 @@ label.dis { opacity: .45; }
 .busy-title { font-weight: 600; font-size: 14px; }
 .busy-sub { color: var(--muted); font-size: 12px; margin-top: 4px; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #busy.spin .busy-pct { visibility: hidden; }
+#busyCancel { margin-top: 14px; }
 #busy.spin svg { animation: bspin 1s linear infinite; }
 #busy.spin .bar { stroke-dashoffset: 125 !important; transition: none; }
 @keyframes bspin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
@@ -433,3 +434,11 @@ svg.narrow { display: none; }
 .tgroup { padding-right: 6px; margin-right: 2px; }
 .charttools select { width: 104px; }
 @container (max-width: 1100px) { .timebtn { min-width: 0; } }
+
+/* Dialoge: Inhalt scrollt, Schaltflächen bleiben immer unten sichtbar */
+.dlg { max-height: 92vh; overflow: hidden; }
+.dlg > .src-grid, .dlg > .dlg-grid, .dlg > .rp-grid { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dlg-actions { flex: none; padding-top: 10px; border-top: 1px solid var(--line); background: #fff; }
+.dlg-actions button { height: 32px; }
+#impRaw { max-height: 24vh; }
+.table-wrap.files { max-height: none; flex: 1 1 auto; min-height: 120px; }

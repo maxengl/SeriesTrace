@@ -110,7 +110,7 @@ const KEYS = [
   ['Mausrad', 'Zoomen'], ['Strg + Mausrad', 'Nur Werte (Y) zoomen'], ['Shift + Mausrad', 'Zeitlich verschieben'],
   ['Doppelklick', 'Alle Daten anzeigen'], ['Übersichtsleiste', 'Ausschnitt ziehen, Ränder ziehen, daneben klicken'], ['Strg + Z, Rücktaste', 'Vorherige Ansicht'],
   ['← / →', 'Verschieben'], ['+ / −', 'Zoomen'], ['Z / H', 'Werkzeug Zoom / Verschieben'], ['X / Y', 'Zoom nur in X / nur in Y'],
-  ['A', 'Bereichsanalyse ein/aus'], ['D', 'Analyse ein/aus'], ['Esc', 'Markierung entfernen, Menüs schließen'], ['F1 oder ?', 'Diese Hilfe'],
+  ['A', 'Bereichsanalyse ein/aus'], ['D', 'Analyse ein/aus'], ['Esc', 'Markierung entfernen, Menüs schließen, Laden abbrechen'], ['F1 oder ?', 'Diese Hilfe'],
 ];
 function openHelp() {
   $('helpKeys').innerHTML = KEYS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('');

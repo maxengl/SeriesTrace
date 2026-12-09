@@ -37,10 +37,20 @@ Voraussetzung in beiden Fällen: Microsoft Edge oder Google Chrome (unter Window
 Beim ersten Start erklärt eine kurze Einführung die wichtigsten Funktionen (jederzeit erneut über **?** bzw. **F1**).
 Fast jedes Bedienelement erklärt sich, wenn man kurz mit der Maus darauf zeigt.
 
-Beim Schließen des Fensters beendet sich auch der Hintergrundprozess. Einstellungen werden in
-`%APPDATA%\SeriesTrace\settings.json` gespeichert.
+Beim Start ist bewusst kein Ordner geöffnet – er wird immer selbst gewählt (der zuletzt verwendete Ordner ist nur
+der Startpunkt im Ordnerdialog). Das Laden lässt sich jederzeit mit **Abbrechen** bzw. **Esc** stoppen; der bisherige
+Stand bleibt dann erhalten. Beim Schließen des Fensters beendet sich auch der Hintergrundprozess.
 
-Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser`
+**Was SeriesTrace auf dem Rechner ablegt:** keine Installation und **keine Registry-Einträge**. Geschrieben wird nur
+- `%APPDATA%\SeriesTrace\settings.json` – Einstellungen (Farben, Filter, Importeinstellungen je Ordner …),
+- `%APPDATA%\SeriesTrace\browser-profile\` – eigenes Profil für das App-Fenster von Edge/Chrome,
+- kurzzeitig Dateien im Temp-Ordner beim Erzeugen eines PDF-Berichts (werden danach gelöscht),
+- sowie Exporte/Berichte/Arbeitsstände an den selbst gewählten Orten.
+
+Zum vollständigen Entfernen genügt es, den Programmordner und `%APPDATA%\SeriesTrace` zu löschen. Edge bzw. Chrome
+selbst verwalten ihre eigenen Einstellungen wie gewohnt; SeriesTrace ändert daran nichts.
+
+Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`--folder` öffnet den Ordner direkt).
 
 ---
 

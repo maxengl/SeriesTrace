@@ -219,6 +219,10 @@ def name_from_file(path: str) -> str:
     return stem or os.path.basename(path)
 
 
+class LoadCancelled(BaseException):
+    """Laden vom Benutzer abgebrochen (BaseException, damit die Fehlerbehandlung je Datei sie nicht abfängt)."""
+
+
 def parse_file(path: str, options: dict | None = None, progress=None, max_rows: int = 0) -> ParsedFile:
     """Wie _parse_file, aber eine fehlerhafte Datei liefert nur eine Fehlermeldung statt abzubrechen."""
     try:
@@ -706,8 +710,9 @@ class CsvFolderSource(DataSource):
         return paths
 
     def load(self, folder: str, recursive: bool = False, options: dict | None = None,
-             exclude: list | None = None, pattern: str = "", progress=None) -> dict:
-        """progress(dict) meldet Fortschritt: phase, pct (0..100), file, index, count."""
+             exclude: list | None = None, pattern: str = "", progress=None, cancel=None) -> dict:
+        """progress(dict) meldet Fortschritt: phase, pct (0..100), file, index, count.
+        cancel() -> True bricht das Laden ab (LoadCancelled); der bisherige Datenstand bleibt dann unverändert."""
         folder = os.path.abspath(os.path.expanduser(folder))
         paths = self.list_files(folder, recursive)
         excl = set(exclude or [])
@@ -723,7 +728,13 @@ class CsvFolderSource(DataSource):
                 sizes[p] = 0
         total_bytes = sum(sizes.values()) or 1
         done_bytes = 0
-        report = progress or (lambda _d: None)
+        prog = progress or (lambda _d: None)
+        stop = cancel or (lambda: False)
+
+        def report(d):
+            if stop():
+                raise LoadCancelled()
+            prog(d)
         for idx, p in enumerate(paths):
             rel = os.path.relpath(p, folder)
             base_pct = done_bytes / total_bytes * 92
@@ -756,7 +767,6 @@ class CsvFolderSource(DataSource):
         for p in list(self._cache):
             if p not in paths:
                 del self._cache[p]
-        self.files = file_info
 
         order, chunks, units, files = [], {}, {}, {}
         for pf in parsed:
@@ -775,6 +785,8 @@ class CsvFolderSource(DataSource):
         curves = []
         merger = _Merger()
         for i, name in enumerate(order):
+            if stop():
+                raise LoadCancelled()
             c = Curve()
             c.id, c.name, c.unit, c.files = i, name, units.get(name, ""), files[name]
             c.t, c.v, c.conflicts, segs = merger.merge(chunks[name])

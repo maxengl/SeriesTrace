@@ -11,7 +11,7 @@ function saveSettings() {
 /* ------------------------------------------------------------------ Laden */
 async function chooseFolder() {
   try {
-    const r = await api('/api/choose_folder', { initial: $('folderPath').value || S.settings.lastFolder || null });
+    const r = await api('/api/choose_folder', { initial: $('folderPath').value || S.settings.lastFolder || S.settings.prevFolder || null });
     if (r.path) { $('folderPath').value = r.path; await openFolder(r.path); }
   } catch (e) { setStatus(e.message + ' – Pfad bitte oben eintragen und Enter drücken.'); }
 }
@@ -21,7 +21,11 @@ async function openFolder(folder) {
   if (!folder) return;
   const recursive = $('chkRecursive').checked;
   setStatus('Lese CSV-Dateien …');
-  Busy.show('Daten werden geladen', 'Ordner wird durchsucht …', true, 120);
+  let cancelled = false;
+  Busy.show('Daten werden geladen', 'Ordner wird durchsucht …', true, 120, () => {
+    cancelled = true;
+    api('/api/cancel', {}).catch(() => {});
+  });
   let polling = true;
   const poll = async () => {
     while (polling) {
@@ -40,14 +44,12 @@ async function openFolder(folder) {
     const fc = folderCfg(folder);
     const res = await api('/api/open', { folder, recursive, options: fc.options, exclude: fc.exclude, pattern: fc.pattern })
       .finally(() => { polling = false; });
-    S.files = res.files;
-    S.settings.lastFolder = res.folder;
-    S.settings.recursive = recursive;
-    $('folderPath').value = res.folder;
+    if (res.cancelled || cancelled) { onLoadCancelled(); return; }
 
+    // neue Kurven erst vorbereiten; S.curves wird erst ersetzt, wenn alles übertragen ist (Abbrechen möglich)
     const hidden = new Set(S.settings.hidden || []);
     const used = new Set();
-    S.curves = res.curves.map((m) => {
+    const curves = res.curves.map((m) => {
       let color = S.settings.colors[m.name];
       if (!color) {
         color = PALETTE.find((p) => !used.has(p) && !Object.values(S.settings.colors).includes(p))
@@ -61,7 +63,7 @@ async function openFolder(folder) {
 
     // Übertragung: Kurven mit gemeinsamer Zeitachse (gleicher tkey) holen die Zeitwerte nur einmal
     let done = 0, doneVals = 0;
-    const totalVals = S.curves.reduce((s, c) => s + c.n, 0) || 1;
+    const totalVals = curves.reduce((s, c) => s + c.n, 0) || 1;
     Busy.progress(82, 'Kurven werden übertragen …');
     const getPart = async (id, part) => {
       const buf = await (await fetch(`/api/series?id=${id}&part=${part}`)).arrayBuffer();
@@ -72,16 +74,22 @@ async function openFolder(folder) {
       if (!timeAxes.has(c.tkey)) timeAxes.set(c.tkey, getPart(c.id, 't'));
       return timeAxes.get(c.tkey);
     };
-    const queue = [...S.curves];
+    const queue = [...curves];
     const worker = async () => {
-      while (queue.length) {
+      while (queue.length && !cancelled) {
         const c = queue.shift();
         [c.t, c.v] = await Promise.all([axisOf(c), getPart(c.id, 'v')]);
         done++; doneVals += c.n;
-        Busy.progress(82 + 14 * doneVals / totalVals, `Kurve ${done} von ${S.curves.length}: ${c.name}`);
+        Busy.progress(82 + 14 * doneVals / totalVals, `Kurve ${done} von ${curves.length}: ${c.name}`);
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
+    if (cancelled) { onLoadCancelled(); return; }
+    S.curves = curves;
+    S.files = res.files;
+    S.settings.lastFolder = S.settings.prevFolder = res.folder;
+    S.settings.recursive = recursive;
+    $('folderPath').value = res.folder;
     Busy.progress(96, 'Filter und Berechnungen …');
     await new Promise((r) => setTimeout(r, 0));
     for (const c of S.curves) recomputeCurve(c);
@@ -126,6 +134,12 @@ async function openFolder(folder) {
     polling = false;
     Busy.hide();
   }
+}
+
+function onLoadCancelled() {
+  $('folderPath').value = S.settings.lastFolder || '';
+  setStatus(S.curves.length ? 'Laden abgebrochen – der bisherige Stand wird weiter angezeigt.' : 'Laden abgebrochen.');
+  toast('Laden abgebrochen', S.curves.length ? 'Der bisherige Stand bleibt erhalten.' : '');
 }
 
 /* ------------------------------------------------------------------ Bereichsanalyse */
@@ -624,9 +638,12 @@ document.body.classList.add('no-data');
   setYMode(S.settings.yMode || 'auto');
   $('chkRecursive').checked = !!S.settings.recursive;
   if (S.settings.chartH) $('chartWrap').style.height = S.settings.chartH + 'px';
-  if (S.settings.lastFolder) {
-    $('folderPath').value = S.settings.lastFolder;
-    await openFolder(S.settings.lastFolder);
-  }
+  // Beim Start wird bewusst kein Ordner geöffnet – der zuletzt verwendete dient nur als Startpunkt im Ordnerdialog
+  S.settings.prevFolder = S.settings.lastFolder || S.settings.prevFolder || null;
+  S.settings.lastFolder = null;
+  const startFolder = S.settings.openOnStart;      // nur per Kommandozeile „--folder“
+  delete S.settings.openOnStart;
+  saveSettings();
+  if (startFolder) { $('folderPath').value = startFolder; await openFolder(startFolder); }
   if (!S.settings.onboarded) setTimeout(startTour, 400);
 })();

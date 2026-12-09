@@ -27,7 +27,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from csvdata import CsvFolderSource, preview_file
+from csvdata import CsvFolderSource, LoadCancelled, preview_file
 
 APP_NAME = "SeriesTrace"
 VERSION = "3.1.0"
@@ -43,6 +43,7 @@ DIALOG_LOCK = threading.Lock()
 STATE = {"last_beat": None, "bye_at": None, "server": None}
 PDF_TEMP: dict = {}
 PROGRESS = {"active": False, "phase": "", "pct": 0, "file": "", "index": 0, "count": 0}
+CANCEL = threading.Event()           # „Abbrechen“ während des Ladens
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon",
@@ -243,18 +244,25 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/open":
             folder = body.get("folder") or ""
             t0 = time.time()
+            CANCEL.clear()
             PROGRESS.update({"active": True, "phase": "scan", "pct": 0, "file": "", "index": 0, "count": 0})
             try:
                 with STORE_LOCK:
                     res = STORE.load(folder, bool(body.get("recursive")), body.get("options") or {},
                                      body.get("exclude") or [], body.get("pattern") or "",
-                                     progress=PROGRESS.update)
+                                     progress=PROGRESS.update, cancel=CANCEL.is_set)
+            except LoadCancelled:
+                PROGRESS["active"] = False
+                return self._json({"cancelled": True})
             except Exception as exc:
                 PROGRESS["active"] = False
                 return self._json({"error": str(exc)}, 400)
             PROGRESS.update({"active": False, "pct": 100})
             res["seconds"] = round(time.time() - t0, 2)
             return self._json(res)
+        if p == "/api/cancel":
+            CANCEL.set()
+            return self._json({"ok": True})
         if p == "/api/preview":
             try:
                 folder = os.path.abspath(body.get("folder") or "")
@@ -394,9 +402,9 @@ def main():
     ap.add_argument("--no-browser", action="store_true", help="Kein Fenster öffnen (nur Server)")
     args = ap.parse_args()
 
-    if args.folder:
+    if args.folder:                       # nur bei ausdrücklicher Angabe direkt öffnen (einmalig)
         s = load_settings()
-        s["lastFolder"] = os.path.abspath(args.folder)
+        s["openOnStart"] = os.path.abspath(args.folder)
         save_settings(s)
 
     port = _free_port(args.port)
