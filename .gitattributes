@@ -1,0 +1,5 @@
+# Windows-Skripte immer mit CRLF
+*.bat text eol=crlf
+*.png binary
+*.ico binary
+*.pdf binary

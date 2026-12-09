@@ -1,0 +1,43 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-08T19:30:00Z",
+    "component": {
+      "type": "application",
+      "name": "SeriesTrace",
+      "version": "3.0.0",
+      "description": "Lokales Werkzeug zur Anzeige, Analyse und zum Export von Zeitreihen aus CSV-Dateien",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    }
+  },
+  "components": [
+    {
+      "type": "platform",
+      "name": "CPython",
+      "version": ">=3.8",
+      "scope": "required",
+      "description": "Laufzeitumgebung (bei start.bat nicht mitgeliefert; bei EXE-Variante enthalten)",
+      "licenses": [{ "license": { "id": "PSF-2.0" } }],
+      "externalReferences": [{ "type": "website", "url": "https://www.python.org" }]
+    },
+    {
+      "type": "library",
+      "name": "Tcl/Tk",
+      "scope": "required",
+      "description": "Über Python-Modul tkinter für Datei-Dialoge (Teil der Python-Installation)",
+      "licenses": [{ "license": { "id": "TCL" } }],
+      "externalReferences": [{ "type": "website", "url": "https://www.tcl-lang.org" }]
+    },
+    {
+      "type": "application",
+      "name": "PyInstaller bootloader",
+      "version": "6.x",
+      "scope": "optional",
+      "description": "Nur bei EXE-Variante (build_exe.bat) enthalten",
+      "licenses": [{ "expression": "GPL-2.0-or-later WITH Bootloader-exception" }],
+      "externalReferences": [{ "type": "website", "url": "https://pyinstaller.org" }]
+    }
+  ]
+}

@@ -1,0 +1,566 @@
+// SPDX-License-Identifier: MIT
+/* SeriesTrace – Laden, Legende, Bereichsanalyse, Werkzeugleiste, Start */
+'use strict';
+
+let saveTimer = 0;
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => api('/api/settings', S.settings).catch(() => {}), 400);
+}
+
+/* ------------------------------------------------------------------ Laden */
+async function chooseFolder() {
+  try {
+    const r = await api('/api/choose_folder', { initial: $('folderPath').value || S.settings.lastFolder || null });
+    if (r.path) { $('folderPath').value = r.path; await openFolder(r.path); }
+  } catch (e) { setStatus(e.message + ' – Pfad bitte oben eintragen und Enter drücken.'); }
+}
+
+async function openFolder(folder) {
+  folder = (folder || '').trim();
+  if (!folder) return;
+  const recursive = $('chkRecursive').checked;
+  setStatus('Lese CSV-Dateien …');
+  Busy.show('Daten werden geladen', 'Ordner wird durchsucht …', true, 120);
+  let polling = true;
+  const poll = async () => {
+    while (polling) {
+      try {
+        const p = await api('/api/progress');
+        if (polling && p.active) {
+          Busy.progress(p.pct * 0.82, p.phase === 'merge' ? 'Kurven werden zusammengeführt …'
+            : p.count ? `Datei ${p.index} von ${p.count}: ${p.file}` : 'Ordner wird durchsucht …');
+        }
+      } catch (e) { /* ignorieren */ }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  };
+  poll();
+  try {
+    const fc = folderCfg(folder);
+    const res = await api('/api/open', { folder, recursive, options: fc.options, exclude: fc.exclude, pattern: fc.pattern })
+      .finally(() => { polling = false; });
+    S.files = res.files;
+    S.settings.lastFolder = res.folder;
+    S.settings.recursive = recursive;
+    $('folderPath').value = res.folder;
+
+    const hidden = new Set(S.settings.hidden || []);
+    const used = new Set();
+    S.curves = res.curves.map((m) => {
+      let color = S.settings.colors[m.name];
+      if (!color) {
+        color = PALETTE.find((p) => !used.has(p) && !Object.values(S.settings.colors).includes(p))
+             || PALETTE.find((p) => !used.has(p)) || PALETTE[used.size % PALETTE.length];
+        S.settings.colors[m.name] = color;
+      }
+      used.add(color);
+      return { ...m, color, visible: !hidden.has(m.name), t: null, v: null, vf: null, hlRes: null,
+        cfg: mergeCfg(S.settings.curveCfg[m.name]) };
+    });
+
+    // Übertragung: Kurven mit gemeinsamer Zeitachse (gleicher tkey) holen die Zeitwerte nur einmal
+    let done = 0, doneVals = 0;
+    const totalVals = S.curves.reduce((s, c) => s + c.n, 0) || 1;
+    Busy.progress(82, 'Kurven werden übertragen …');
+    const getPart = async (id, part) => {
+      const buf = await (await fetch(`/api/series?id=${id}&part=${part}`)).arrayBuffer();
+      return new Float64Array(buf, 8, new DataView(buf).getUint32(0, true));
+    };
+    const timeAxes = new Map();
+    const axisOf = (c) => {
+      if (!timeAxes.has(c.tkey)) timeAxes.set(c.tkey, getPart(c.id, 't'));
+      return timeAxes.get(c.tkey);
+    };
+    const queue = [...S.curves];
+    const worker = async () => {
+      while (queue.length) {
+        const c = queue.shift();
+        [c.t, c.v] = await Promise.all([axisOf(c), getPart(c.id, 'v')]);
+        done++; doneVals += c.n;
+        Busy.progress(82 + 14 * doneVals / totalVals, `Kurve ${done} von ${S.curves.length}: ${c.name}`);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    Busy.progress(96, 'Filter und Berechnungen …');
+    await new Promise((r) => setTimeout(r, 0));
+    for (const c of S.curves) recomputeCurve(c);
+    applyCalcCurves();
+    recomputeHighlights();
+
+    const withData = S.curves.filter((c) => c.n > 0);
+    if (withData.length) {
+      const t0 = Math.min(...withData.map((c) => c.tmin)), t1 = Math.max(...withData.map((c) => c.tmax));
+      const keep = S.view && S.full && S.view.t1 > t0 && S.view.t0 < t1;
+      S.full = { t0, t1: t1 > t0 ? t1 : t0 + 1000 };
+      if (!keep) { S.view = { ...S.full }; S.yFix = null; S.hist = []; }
+    } else { S.full = null; S.view = null; }
+    if (!S.curves.find((c) => c.id === S.activeId && c.visible)) S.activeId = null;
+    S.pinT = null;
+    if (S.ana.on && S.full) clampAna();
+
+    const total = S.curves.reduce((s, c) => s + (c.calc ? 0 : c.n), 0);
+    const usedFiles = S.files.filter((f) => !f.excluded);
+    const errs = usedFiles.filter((f) => f.error).length, conf = S.curves.filter((c) => c.conflicts).length;
+    setStatus(`${usedFiles.length} Datei(en) · ${S.curves.length} Kurve(n) · ${total.toLocaleString('de-DE')} Werte · ${String(res.seconds).replace('.', ',')} s`
+      + (errs ? ` · ${errs} Datei(en) nicht lesbar – siehe „Dateien“` : '') + (conf ? ` · ${conf} Kurve(n) mit widersprüchlichen Werten – siehe „Dateien“` : '')
+      + (S.files.length === 0 ? ' · keine CSV-Dateien im Ordner' : ''));
+    $('empty').hidden = S.curves.length > 0;
+    if (!S.curves.length) {
+      $('empty').querySelector('.empty-title').textContent = S.files.length ? 'Keine Kurven erkannt' : 'Keine CSV-Dateien gefunden';
+      $('empty').querySelector('.muted').textContent = S.files.length
+        ? 'Über „Dateien“ lassen sich Trennzeichen, Zeitformat usw. manuell festlegen.' : 'Bitte einen anderen Ordner wählen oder „Unterordner“ aktivieren.';
+    }
+    saveSettings();
+    renderLegend();
+    updateRangeUI();
+    scheduleBase();
+    scheduleStats();
+    if (DT.open) { fillDetailSelect(); updateDetail(); }
+  } catch (e) {
+    setStatus('Fehler: ' + e.message);
+    toast('Ordner konnte nicht geladen werden', e.message);
+  } finally {
+    polling = false;
+    Busy.hide();
+  }
+}
+
+/* ------------------------------------------------------------------ Bereichsanalyse */
+function toggleAnalysis(on = !S.ana.on) {
+  S.ana.on = on && !!S.view;
+  $('tbAna').classList.toggle('on', S.ana.on);
+  $('analysisBar').hidden = !S.ana.on;
+  if (S.ana.on) {
+    const span = S.view.t1 - S.view.t0;
+    S.ana.a = snapT(S.view.t0 + span * 0.25);
+    S.ana.b = snapT(S.view.t0 + span * 0.75);
+    clampAna();
+  }
+  renderLegend();
+  scheduleOver();
+  scheduleStats();
+  updateDetailSoon();
+}
+function clampAna() {
+  if (S.ana.a > S.ana.b) [S.ana.a, S.ana.b] = [S.ana.b, S.ana.a];
+  updateAnaUI();
+}
+function updateAnaUI() {
+  const ae = document.activeElement;
+  if (ae !== $('anaA')) $('anaA').value = toInput(S.ana.a);
+  if (ae !== $('anaB')) $('anaB').value = toInput(S.ana.b);
+  const a = Math.min(S.ana.a, S.ana.b), b = Math.max(S.ana.a, S.ana.b);
+  $('anaDur').textContent = `${fmtDT(a)} – ${fmtDT(b)}  ·  Dauer ${fmtDur(b - a)}`;
+}
+
+function calcStats(c, a, b) {
+  if (!c.t) return null;
+  const t = c.t, v = dv(c), lo = lb(t, a), hi = ub(t, b), n = hi - lo;
+  if (n <= 0) return null;
+  let mn = Infinity, mx = -Infinity, mnT = 0, mxT = 0, mean = 0, M2 = 0;
+  for (let i = lo; i < hi; i++) {
+    const x = v[i];
+    if (x < mn) { mn = x; mnT = t[i]; }
+    if (x > mx) { mx = x; mxT = t[i]; }
+    const d = x - mean; mean += d / (i - lo + 1); M2 += d * (x - mean);
+  }
+  const sorted = v.slice(lo, hi).sort();
+  const median = n % 2 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+  let tw = mean;
+  if (n > 1) {
+    let area = 0;
+    for (let i = lo + 1; i < hi; i++) area += (v[i] + v[i - 1]) / 2 * (t[i] - t[i - 1]);
+    const span = t[hi - 1] - t[lo];
+    if (span > 0) tw = area / span;
+  }
+  return { n, mn, mx, mnT, mxT, range: mx - mn, mean, median, std: n > 1 ? Math.sqrt(M2 / (n - 1)) : 0, tw,
+    first: v[lo], last: v[hi - 1], delta: v[hi - 1] - v[lo] };
+}
+
+const STAT_COLS = [
+  ['n', 'Anzahl', 'Anzahl Werte im Bereich'],
+  ['mn', 'Minimum', ''], ['mx', 'Maximum', ''], ['range', 'Spannweite', 'Maximum − Minimum'],
+  ['mean', 'Mittelwert', 'Arithmetischer Mittelwert'], ['median', 'Median', ''],
+  ['std', 'Std.-Abw.', 'Empirische Standardabweichung (n−1)'],
+  ['tw', 'Zeitgew. Mittel', 'Zeitgewichteter Mittelwert (Trapezregel) – sinnvoll bei unregelmäßigen Messintervallen'],
+  ['first', 'Startwert', 'Erster Wert im Bereich'], ['last', 'Endwert', 'Letzter Wert im Bereich'],
+  ['delta', 'Δ Ende−Start', ''],
+];
+
+let statsTimer = 0;
+function scheduleStats() {
+  if (!S.ana.on) return;
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => { updateStats(); updateDetailSoon(); }, 60);
+}
+function updateStats() {
+  if (!S.ana.on) return;
+  const a = Math.min(S.ana.a, S.ana.b), b = Math.max(S.ana.a, S.ana.b);
+  S.stats.clear();
+  for (const c of S.curves) {
+    const ref = S.rowRefs.get(c.id);
+    const st = c.visible ? calcStats(c, a, b) : null;
+    S.stats.set(c.id, st);
+    if (!ref || !ref.stats) continue;
+    STAT_COLS.forEach(([k], i) => {
+      const td = ref.stats[i];
+      if (!st) { td.textContent = '–'; td.title = ''; return; }
+      td.textContent = k === 'n' ? st.n.toLocaleString('de-DE') : fmtNum(st[k]);
+      td.title = k === 'mn' ? 'am ' + fmtDT(st.mnT) : k === 'mx' ? 'am ' + fmtDT(st.mxT) : '';
+    });
+  }
+}
+
+function copyStats() {
+  const a = Math.min(S.ana.a, S.ana.b), b = Math.max(S.ana.a, S.ana.b);
+  const num = (x) => (x == null || !isFinite(x) ? '' : String(+x.toPrecision(12)).replace('.', ','));
+  const lines = [`Analysebereich\t${fmtDT(a)}\t${fmtDT(b)}\tDauer\t${fmtDur(b - a)}`, '',
+    ['Kurve', 'Einheit', 'Filter', ...STAT_COLS.map((c) => c[1]), 'Zeitpunkt Minimum', 'Zeitpunkt Maximum'].join('\t')];
+  for (const c of S.curves) {
+    const st = S.stats.get(c.id);
+    if (!st) continue;
+    lines.push([c.name, c.unit || '', c.vf ? 'ja' : '', ...STAT_COLS.map(([k]) => num(st[k])), fmtDT(st.mnT), fmtDT(st.mxT)].join('\t'));
+  }
+  navigator.clipboard.writeText(lines.join('\r\n')).then(
+    () => setStatus('Statistik in die Zwischenablage kopiert.'),
+    () => setStatus('Kopieren nicht möglich.'));
+}
+
+/* ------------------------------------------------------------------ Legende */
+function renderLegend() {
+  const thead = $('legendTable').tHead, tbody = $('legendTable').tBodies[0];
+  const extra = S.ana.on
+    ? STAT_COLS.map(([, l, tip]) => `<th title="${esc(tip)}">${l}</th>`).join('')
+    : '<th>Werte</th><th title="Typisches Messintervall (Median)">Intervall</th><th class="l">Erster Zeitstempel</th><th class="l">Letzter Zeitstempel</th><th title="Anzahl Dateien, in denen die Kurve vorkommt">Dateien</th>';
+  thead.innerHTML = `<tr><th class="l" title="Ein-/Ausblenden"></th><th class="l" title="Farbe"></th><th class="l" title="Filter / Hervorhebung"></th><th class="l">Kurve</th><th title="Wert am Lineal">Wert</th>${extra}</tr>`;
+  tbody.textContent = '';
+  S.rowRefs.clear();
+  const ac = axisCurve();
+  const frag = document.createDocumentFragment();
+  for (const c of S.curves) {
+    const tr = document.createElement('tr');
+    tr.className = (c.visible ? '' : 'off') + (ac && ac.id === c.id && S.axisMode === 'individual' ? ' active' : '');
+    tr.dataset.id = c.id;
+    const badges = (c.calc ? `<span class="badge calc" data-tip="Berechnete Kurve|${esc(c.formula)}">ƒ</span>` : '')
+      + (c.vf ? '<span class="badge" data-tip="Filter aktiv|Angezeigt wird das gefilterte Signal">Filter</span>' : '')
+      + (c.hlRes ? `<span class="badge hl" style="--hl:${c.cfg.hl.color}" data-tip="Hervorhebung|${c.hlRes.events.length} Ereignis(se) – Details in der Detailanalyse">⚠ ${c.hlRes.events.length.toLocaleString('de-DE')}</span>` : '');
+    tr.innerHTML = `<td class="c0 l"><input type="checkbox" class="eye" ${c.visible ? 'checked' : ''} data-tip="Ein-/ausblenden"></td>`
+      + `<td class="c1 l"><input type="color" value="${c.color}" data-tip="Farbe wählen"></td>`
+      + `<td class="c1 l"><button type="button" class="ic flat cfg" data-tip="Einstellungen der Kurve|Filter und Hervorhebung"><svg><use href="#i-gear"/></svg></button></td>`
+      + `<td class="name l" data-tip="${esc(c.name)}|Klick: Y-Achse dieser Kurve · Doppelklick: Detailanalyse · Quelle: ${esc(c.files.length > 3 ? c.files.length + ' Dateien' : c.files.join(', '))}">${esc(c.name)}${c.unit ? `<span class="unit">[${esc(c.unit)}]</span>` : ''}${badges}</td>`
+      + `<td class="val">–</td>`
+      + (S.ana.on
+        ? STAT_COLS.map(() => '<td>–</td>').join('')
+        : `<td>${c.n.toLocaleString('de-DE')}</td><td>${fmtInterval(c.dt)}</td><td class="l">${c.n ? fmtDT(c.tmin) : '–'}</td><td class="l">${c.n ? fmtDT(c.tmax) : '–'}</td><td>${c.files.length}</td>`);
+    const tds = tr.children;
+    S.rowRefs.set(c.id, { tr, val: tds[4], stats: S.ana.on ? Array.from(tds).slice(5) : null });
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+  applyFilter();
+  updateRulerUI();
+  if (S.ana.on) updateStats();
+}
+
+function setVisible(c, on) {
+  c.visible = on;
+  const hidden = new Set(S.settings.hidden || []);
+  if (on) hidden.delete(c.name); else hidden.add(c.name);
+  S.settings.hidden = [...hidden];
+}
+
+function applyFilter() {
+  const f = $('legendFilter').value.trim().toLowerCase();
+  for (const c of S.curves) {
+    const ref = S.rowRefs.get(c.id);
+    if (ref) ref.tr.hidden = !!f && !c.name.toLowerCase().includes(f);
+  }
+}
+
+$('legendTable').addEventListener('change', (e) => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const c = S.curves[+tr.dataset.id];
+  if (e.target.classList.contains('eye')) {
+    setVisible(c, e.target.checked);
+    saveSettings(); renderLegend(); scheduleBase();
+  }
+});
+$('legendTable').addEventListener('input', (e) => {
+  if (e.target.type !== 'color') return;
+  const c = S.curves[+e.target.closest('tr').dataset.id];
+  c.color = S.settings.colors[c.name] = e.target.value;
+  saveSettings(); scheduleBase();
+});
+$('legendTable').addEventListener('click', (e) => {
+  const tr = e.target.closest('tbody tr'); if (!tr) return;
+  const c = S.curves[+tr.dataset.id];
+  if (e.target.closest('button.cfg')) { openCurveDlg(c.id, 'filter'); return; }
+  if (!e.target.closest('td.name')) return;
+  if (!c.visible) setVisible(c, true);
+  S.activeId = c.id;
+  if (S.axisMode === 'common') { S.axisMode = S.settings.axisMode = 'individual'; $('selAxis').value = 'individual'; }
+  if (DT.open) { DT.id = c.id; $('dCurve').value = c.id; updateDetail(); }
+  renderLegend(); scheduleBase();
+});
+$('legendTable').addEventListener('dblclick', (e) => {
+  const td = e.target.closest('td.name'); if (!td) return;
+  openDetail(+td.parentElement.dataset.id);
+});
+$('legendFilter').addEventListener('input', applyFilter);
+const bulk = (on) => {
+  const f = $('legendFilter').value.trim().toLowerCase();
+  for (const c of S.curves) if (!f || c.name.toLowerCase().includes(f)) setVisible(c, on);
+  saveSettings(); renderLegend(); scheduleBase();
+};
+$('btnAllOn').onclick = () => bulk(true);
+$('btnAllOff').onclick = () => bulk(false);
+
+/* ------------------------------------------------------------------ Werkzeugleiste */
+function setTool(tool) {
+  S.tool = tool;
+  for (const b of document.querySelectorAll('#chartTools .tool')) b.classList.toggle('on', b.dataset.tool === tool);
+  updateHint();
+}
+function setZoomAxis(ax) {
+  S.zoomAxis = ax;
+  for (const b of document.querySelectorAll('#chartTools [data-axis]')) b.classList.toggle('on', b.dataset.axis === ax);
+  updateHint();
+}
+function updateHint() {
+  const z = { xy: 'X und Y', x: 'nur Zeit (X)', y: 'nur Werte (Y)' }[S.zoomAxis];
+  const drag = S.tool === 'zoom' ? `Ziehen: Zoom-Rahmen (${z}) · Shift+Ziehen oder mittlere Maustaste: verschieben`
+    : 'Ziehen: verschieben';
+  $('hint').textContent = `${drag} · Mausrad: Zoom · Klick: Lineal fixieren · Doppelklick: alles anzeigen · F1: Hilfe`;
+}
+
+document.querySelectorAll('#chartTools .tool').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
+document.querySelectorAll('#chartTools [data-axis]').forEach((b) => { b.onclick = () => setZoomAxis(b.dataset.axis); });
+$('tbUndo').onclick = undoView;
+$('tbFit').onclick = home;
+$('tbYAuto').onclick = () => { if (S.yFix) { pushHist(true); S.yFix = null; scheduleBase(); } };
+
+const SPANS = [['15 Minuten', 9e5], ['1 Stunde', 36e5], ['4 Stunden', 144e5], ['8 Stunden', 288e5], ['12 Stunden', 432e5],
+  ['1 Tag', D], ['2 Tage', 2 * D], ['1 Woche', 7 * D], ['30 Tage', 30 * D], ['1 Jahr', 365 * D], ['Alle Daten', 0]];
+$('menuSpan').innerHTML = SPANS.map(([l, ms]) => `<button data-ms="${ms}">${l}</button>`).join('');
+function showSpan(ms) {
+  if (!S.view) return;
+  pushHist(true);
+  if (!ms) { home(); return; }
+  const end = Math.min(S.view.t1, S.full.t1);
+  setView(end - ms, end);
+}
+$('menuSpan').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  showSpan(+b.dataset.ms);
+  closeMenus();
+});
+const curSpan = () => (S.view ? S.view.t1 - S.view.t0 : 0);
+$('tbFirst').onclick = () => { if (S.view) { pushHist(true); setView(S.full.t0, S.full.t0 + curSpan()); } };
+$('tbPrev').onclick = () => { if (S.view) { pushHist(true); setView(S.view.t0 - curSpan(), S.view.t1 - curSpan()); } };
+$('tbNext').onclick = () => { if (S.view) { pushHist(true); setView(S.view.t0 + curSpan(), S.view.t1 + curSpan()); } };
+$('tbLast').onclick = () => { if (S.view) { pushHist(true); setView(S.full.t1 - curSpan(), S.full.t1); } };
+S.listeners.push(() => {
+  const sp = curSpan(), m = SPANS.find(([, ms]) => ms && Math.abs(ms - sp) < 1000);
+  $('tbSpanLbl').textContent = m ? m[0] : fmtDur(sp);
+});
+
+$('tbRuler').onclick = () => {
+  if (!S.view) return;
+  S.pinT = S.pinT != null ? null : snapT((S.view.t0 + S.view.t1) / 2);
+  scheduleOver();
+};
+$('tbAna').onclick = () => toggleAnalysis();
+$('tbHl').onclick = () => openCurveDlg(S.activeId, 'hl');
+$('tbFilter').onclick = () => openCurveDlg(S.activeId, 'filter');
+$('tbCalc').onclick = openCalc;
+$('tbDetail').onclick = () => (DT.open ? closeDetail() : openDetail(S.activeId));
+$('selAxis').onchange = () => { S.axisMode = S.settings.axisMode = $('selAxis').value; S.yFix = null; saveSettings(); renderLegend(); scheduleBase(); };
+
+const OPT_MAP = { optGaps: 'gaps', optStep: 'step', optPoints: 'points', optRaw: 'raw', optBands: 'bands' };
+for (const [id, key] of Object.entries(OPT_MAP)) {
+  $(id).onchange = () => { S.opt[key] = $(id).checked; S.settings.opt = { ...S.opt }; saveSettings(); scheduleBase(); };
+}
+
+// Aufklappmenüs
+function closeMenus(except) { for (const m of document.querySelectorAll('.menu')) if (m !== except) m.hidden = true; }
+for (const [btn, menu] of [['tbSpan', 'menuSpan'], ['tbView', 'menuView'], ['tbImg', 'menuImg'], ['btnWs', 'menuWs']]) {
+  $(btn).onclick = (e) => { e.stopPropagation(); const m = $(menu); closeMenus(m); m.hidden = !m.hidden; };
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) closeMenus(); });
+
+// Bild
+$('imgCopy').onclick = () => {
+  closeMenus();
+  if (!S.view) return;
+  composeImage().toBlob((blob) => {
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(
+      () => setStatus('Diagramm als Bild in die Zwischenablage kopiert.'),
+      () => setStatus('Kopieren nicht möglich – bitte „Als PNG speichern“ verwenden.'));
+  }, 'image/png');
+};
+$('imgSave').onclick = async () => {
+  closeMenus();
+  if (!S.view) return;
+  const data = composeImage().toDataURL('image/png').split(',')[1];
+  const stamp = toInput(S.view.t0).replace(/[-:]/g, '').replace('T', '_').slice(0, 13);
+  try {
+    const r = await api('/api/save', { filename: `Trend_${stamp}.png`, content: data, kind: 'png', initialDir: S.settings.exportDir || null });
+    if (r.path) setStatus('Bild gespeichert: ' + r.path);
+  } catch (e) {
+    const a = document.createElement('a');
+    a.href = 'data:image/png;base64,' + data; a.download = `Trend_${stamp}.png`; a.click();
+  }
+};
+
+/* ------------------------------------------------------------------ Tastatur, Splitter, Sonstiges */
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('curveDlg').open) { $('curveDlg').close(); return; }
+  if (e.target.matches('input, select, textarea') || document.querySelector('dialog[open]:not(#curveDlg)')) return;
+  if (e.key === 'F1' || e.key === '?') { openHelp(); e.preventDefault(); return; }
+  if (e.ctrlKey && (e.key === 'z' || e.key === 'Z')) { undoView(); e.preventDefault(); return; }
+  if (!S.view) return;
+  const { t0, t1 } = S.view, span = t1 - t0;
+  switch (e.key) {
+    case 'ArrowLeft': setView(t0 - span * 0.1, t1 - span * 0.1); break;
+    case 'ArrowRight': setView(t0 + span * 0.1, t1 + span * 0.1); break;
+    case '+': pushHist(); setView(t0 + span * 0.15, t1 - span * 0.15); break;
+    case '-': pushHist(); setView(t0 - span * 0.2, t1 + span * 0.2); break;
+    case 'Home': home(); break;
+    case 'Backspace': undoView(); break;
+    case 'a': case 'A': toggleAnalysis(); break;
+    case 'd': case 'D': if (DT.open) closeDetail(); else openDetail(S.activeId); break;
+    case 'z': case 'Z': setTool('zoom'); break;
+    case 'h': case 'H': setTool('pan'); break;
+    case 'x': case 'X': setZoomAxis('x'); break;
+    case 'y': case 'Y': setZoomAxis('y'); break;
+    case 'Escape': S.pinT = null; closeMenus(); scheduleOver(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+$('splitter').addEventListener('pointerdown', (e) => {
+  const sp = $('splitter'), wrap = $('chartWrap');
+  sp.setPointerCapture(e.pointerId);
+  const y0 = e.clientY, h0 = wrap.getBoundingClientRect().height;
+  const move = (ev) => { wrap.style.height = clamp(h0 + ev.clientY - y0, 180, window.innerHeight - 160) + 'px'; };
+  const up = () => {
+    sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up);
+    if (!document.fullscreenElement) { S.settings.chartH = parseInt(wrap.style.height, 10); saveSettings(); }
+  };
+  sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up);
+});
+
+$('btnFolder').onclick = chooseFolder;
+$('folderPath').addEventListener('keydown', (e) => { if (e.key === 'Enter') openFolder($('folderPath').value); });
+$('btnReload').onclick = () => openFolder($('folderPath').value || S.settings.lastFolder);
+$('chkRecursive').onchange = () => { if ($('folderPath').value) openFolder($('folderPath').value); };
+$('btnExport').onclick = openExport;
+$('btnFull').onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+};
+document.addEventListener('fullscreenchange', () => {
+  const wrap = $('chartWrap');
+  if (document.fullscreenElement) wrap.style.height = Math.round(window.innerHeight * 0.66) + 'px';
+  else wrap.style.height = S.settings.chartH ? S.settings.chartH + 'px' : '';
+});
+for (const id of ['viewFrom', 'viewTo']) {
+  $(id).addEventListener('change', () => {
+    const a = fromInput($('viewFrom').value), b = fromInput($('viewTo').value);
+    if (a != null && b != null && b > a) { pushHist(true); setView(a, b); }
+  });
+}
+for (const id of ['anaA', 'anaB']) {
+  $(id).addEventListener('change', () => {
+    const a = fromInput($('anaA').value), b = fromInput($('anaB').value);
+    if (a != null) S.ana.a = a;
+    if (b != null) S.ana.b = b;
+    clampAna(); scheduleOver(); scheduleStats();
+  });
+}
+$('btnAnaZoom').onclick = () => {
+  const span = Math.abs(S.ana.b - S.ana.a);
+  pushHist(true);
+  setView(Math.min(S.ana.a, S.ana.b) - span * 0.05, Math.max(S.ana.a, S.ana.b) + span * 0.05);
+};
+$('btnAnaCopy').onclick = copyStats;
+
+$('btnFiles').onclick = openFiles;
+$('btnReport').onclick = openReport;
+$('btnHelp').onclick = openHelp;
+$('emptyFolder').onclick = chooseFolder;
+$('emptyTour').onclick = startTour;
+
+/* ------------------------------------------------------------------ Arbeitsstand */
+function workspaceData() {
+  return {
+    app: 'SeriesTrace', format: 1, saved: new Date().toISOString(),
+    folder: S.settings.lastFolder, recursive: !!S.settings.recursive, folderCfg: folderCfg(),
+    view: S.view, ana: S.ana.on ? { a: S.ana.a, b: S.ana.b } : null, pinT: S.pinT, yFix: S.yFix,
+    axisMode: S.axisMode, opt: S.opt, active: (S.curves.find((c) => c.id === S.activeId) || {}).name || null,
+    hidden: S.settings.hidden, colors: S.settings.colors, curveCfg: S.settings.curveCfg, calc: (S.settings.calc || []).map(({ name, unit, formula }) => ({ name, unit, formula })),
+    export: S.settings.export,
+  };
+}
+$('wsSave').onclick = async () => {
+  closeMenus();
+  if (!S.settings.lastFolder) { setStatus('Bitte zuerst einen Ordner öffnen.'); return; }
+  const base = (S.settings.lastFolder.split(/[\\/]/).pop() || 'Arbeitsstand').replace(/[^\wäöüÄÖÜß -]+/g, '');
+  try {
+    const r = await api('/api/save', { filename: `${base}.seriestrace`, content: JSON.stringify(workspaceData(), null, 1), kind: 'seriestrace', initialDir: S.settings.exportDir || null });
+    if (r.path) toast('Arbeitsstand gespeichert', r.path);
+  } catch (e) { setStatus('Speichern fehlgeschlagen: ' + e.message); }
+};
+$('wsOpen').onclick = async () => {
+  closeMenus();
+  try {
+    const r = await api('/api/open_file', { kind: 'seriestrace', initialDir: S.settings.exportDir || null });
+    if (!r.path) return;
+    const w = JSON.parse(r.content);
+    if (w.app !== 'SeriesTrace') throw new Error('Keine SeriesTrace-Datei');
+    Object.assign(S.settings, { hidden: w.hidden || [], colors: { ...S.settings.colors, ...w.colors }, curveCfg: { ...S.settings.curveCfg, ...w.curveCfg },
+      calc: w.calc || [], recursive: w.recursive, axisMode: w.axisMode || 'individual', opt: w.opt || S.opt });
+    if (w.export) S.settings.export = w.export;
+    S.settings.folders = S.settings.folders || {};
+    if (w.folderCfg) S.settings.folders[w.folder] = w.folderCfg;
+    S.axisMode = S.settings.axisMode; $('selAxis').value = S.axisMode;
+    Object.assign(S.opt, S.settings.opt);
+    for (const [id, key] of Object.entries(OPT_MAP)) $(id).checked = !!S.opt[key];
+    $('chkRecursive').checked = !!w.recursive;
+    S.view = null;
+    await openFolder(w.folder);
+    if (w.view && S.full) { S.yFix = w.yFix || null; setView(w.view.t0, w.view.t1); }
+    if (w.active) { const c = S.curves.find((x) => x.name === w.active); if (c) S.activeId = c.id; }
+    if (w.ana) { toggleAnalysis(true); S.ana.a = w.ana.a; S.ana.b = w.ana.b; clampAna(); scheduleStats(); } else if (S.ana.on) toggleAnalysis(false);
+    S.pinT = w.pinT ?? null;
+    renderLegend(); scheduleBase();
+    toast('Arbeitsstand geöffnet', r.path);
+  } catch (e) { setStatus('Öffnen fehlgeschlagen: ' + e.message); }
+};
+
+/* ------------------------------------------------------------------ Start */
+new ResizeObserver(resize).observe($('chartWrap'));
+setInterval(() => api('/api/heartbeat', {}).catch(() => {}), 30000);
+api('/api/heartbeat', {}).catch(() => {});
+window.addEventListener('pagehide', () => navigator.sendBeacon('/api/bye'));
+updateHint();
+
+(async () => {
+  try { S.settings = Object.assign(S.settings, await api('/api/settings')); } catch (e) { /* Standardwerte */ }
+  api('/api/info').then((i) => { $('version').textContent = `${i.name} ${i.version}`; }).catch(() => {});
+  S.settings.colors = S.settings.colors || {};
+  S.settings.curveCfg = S.settings.curveCfg || {};
+  S.axisMode = S.settings.axisMode || 'individual';
+  Object.assign(S.opt, S.settings.opt || {});
+  for (const [id, key] of Object.entries(OPT_MAP)) $(id).checked = !!S.opt[key];
+  $('selAxis').value = S.axisMode;
+  $('chkRecursive').checked = !!S.settings.recursive;
+  if (S.settings.chartH) $('chartWrap').style.height = S.settings.chartH + 'px';
+  if (S.settings.lastFolder) {
+    $('folderPath').value = S.settings.lastFolder;
+    await openFolder(S.settings.lastFolder);
+  }
+  if (!S.settings.onboarded) setTimeout(startTour, 400);
+})();

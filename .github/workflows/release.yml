@@ -1,0 +1,47 @@
+# Erstellt bei einem Versions-Tag (z. B. v3.0.0) automatisch die Windows-EXE und ein GitHub-Release.
+#   git tag v3.0.0 && git push origin v3.0.0
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.12' }
+      - name: Version prüfen (Tag = VERSION in app.py)
+        shell: bash
+        run: |
+          V=$(python -c "import re;print(re.search(r'VERSION = \"([^\"]+)\"', open('app.py', encoding='utf-8').read()).group(1))")
+          TAG=$(echo "${GITHUB_REF_NAME}" | tr 'V' 'v')      # V3.0.0 und v3.0.0 sind beide erlaubt
+          test "v$V" = "$TAG" || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu VERSION $V in app.py – Tag muss v$V heißen"; exit 1; }
+      - name: Tests
+        run: python -m unittest discover -s tests
+      - name: EXE bauen
+        run: |
+          python -m pip install "pyinstaller>=6,<7"
+          pyinstaller --noconfirm --clean --onedir --windowed --name SeriesTrace --icon web\icon.ico --version-file version_info.txt --add-data "web;web" app.py
+      - name: Paket zusammenstellen
+        shell: pwsh
+        run: |
+          Copy-Item README.md, THIRD_PARTY_NOTICES.md, sbom.cdx.json, CHANGELOG.md dist\SeriesTrace\
+          Copy-Item LICENSE dist\SeriesTrace\LICENSE.txt
+          python -m pip freeze | Out-File dist\SeriesTrace\build-werkzeuge.txt -Encoding utf8
+          python --version | Out-File dist\SeriesTrace\build-werkzeuge.txt -Append -Encoding utf8
+          Compress-Archive -Path dist\SeriesTrace -DestinationPath "SeriesTrace-${{ github.ref_name }}-windows.zip"
+      - name: GitHub-Release erstellen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ZIP="SeriesTrace-${GITHUB_REF_NAME}-windows.zip"
+          # Release schon im Browser angelegt? Dann nur die ZIP-Datei anhängen, sonst Release neu erstellen.
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$ZIP" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "$ZIP" --title "SeriesTrace ${GITHUB_REF_NAME}" --notes-file CHANGELOG.md
+          fi

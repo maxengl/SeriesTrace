@@ -1,0 +1,29 @@
+# Automatische Prüfung bei jedem Push / Pull Request
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.10', '3.12']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '${{ matrix.python }}' }
+      - name: Python-Tests (Einlesen der CSV-Dateien)
+        run: python -m unittest discover -s tests -v
+      - name: Syntaxprüfung Python
+        run: python -m py_compile app.py csvdata.py
+      - uses: actions/setup-node@v6
+        with: { node-version: '20' }
+      - name: Syntaxprüfung JavaScript + Formel-Tests
+        shell: bash
+        run: |
+          for f in web/js/*.js; do node --check "$f"; done
+          node --test tests/formula.test.js
