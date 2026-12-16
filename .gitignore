@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.build-venv/
+# Build
+build/
+dist/
+*.spec
+# Editor / System
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+# Eigene Testdaten nicht versehentlich hochladen
+/daten/
+/testdaten/
+*.seriestrace
