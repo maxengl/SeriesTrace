@@ -16,3 +16,5 @@ Thumbs.db
 /daten/
 /testdaten/
 *.seriestrace
+/tools/SeriesTrace-Testdaten/
+SeriesTrace-Testdaten/

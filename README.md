@@ -2,8 +2,9 @@
 
 **Zeitreihen aus CSV-Dateien anzeigen, analysieren und exportieren.**
 SeriesTrace liest einen ganzen Ordner mit CSV-Dateien ein, führt gleichnamige Kurven über alle Dateien zusammen
-und bietet Zoom, Lineale, Statistik, Filter, Ereigniserkennung (z. B. Grenzwerte), CSV-Export mit frei definierbarem Tag
-und PDF-Berichte. Läuft lokal unter Windows – ohne Installation, ohne Internet, ohne Fremdbibliotheken.
+und bietet Zoom, Lineale, Statistik, Filter, Ereigniserkennung (z. B. Grenzwerte), berechnete Kurven, Spektrum,
+CSV-Export mit frei definierbarem Tag und PDF-Berichte. Läuft lokal unter Windows – ohne Installation, ohne
+Internet, ohne Fremdbibliotheken. Auch Datenmengen im Gigabyte-Bereich lassen sich flüssig bedienen.
 
 *English: SeriesTrace is a lightweight, offline time-series viewer for CSV files (process data, logger exports)
 with analysis, interval export and PDF reports. User interface in German. MIT licensed. Developed with AI assistance
@@ -13,11 +14,16 @@ with analysis, interval export and PDF reports. User interface in German. MIT li
 
 [![Tests](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
+**Inhalt:** [Download und Start](#download-und-start) · [Schnellstart](#schnellstart--in-zehn-schritten-zur-auswertung) ·
+[Maus und Tastatur](#maus-und-tastatur) · [Funktionen im Überblick](#funktionen-im-überblick) ·
+[Funktionen im Detail](#funktionen-im-detail) · [Besonderheiten](#besonderheiten) · [Ausblick](#ausblick) ·
+[EXE erstellen](#exe-erstellen) · [Entwicklung](#entwicklung) · [Sicherheit](#sicherheit) · [Lizenz](#lizenz)
+
 ---
 
 ## Download und Start
 
-**EXE (empfohlen):** Unter **[Releases](../../releases)** die Datei `SeriesTrace-vX.Y.Z-windows.zip` herunterladen,
+**EXE (empfohlen):** Unter **[Releases](../../releases)** die Datei `SeriesTrace-VX.Y.Z-windows.zip` herunterladen,
 entpacken und `SeriesTrace\SeriesTrace.exe` starten. Keine Installation nötig.
 
 > **Hinweis zur Windows-Sicherheitsabfrage:** Die EXE ist nicht signiert. Windows markiert heruntergeladene
@@ -34,9 +40,6 @@ entpacken und `SeriesTrace\SeriesTrace.exe` starten. Keine Installation nötig.
 herunterladen und `start.bat` doppelklicken (oder `python app.py`).
 
 Voraussetzung in beiden Fällen: Microsoft Edge oder Google Chrome (unter Windows 10/11 vorhanden).
-
-Beim ersten Start erklärt eine kurze Einführung die wichtigsten Funktionen (jederzeit erneut über **?** bzw. **F1**).
-Fast jedes Bedienelement erklärt sich, wenn man kurz mit der Maus darauf zeigt.
 
 Beim Start ist bewusst kein Ordner geöffnet – er wird immer selbst gewählt (der zuletzt verwendete Ordner ist nur
 der Startpunkt im Ordnerdialog). Das Laden lässt sich jederzeit mit **Abbrechen** bzw. **Esc** stoppen; der bisherige
@@ -59,7 +62,73 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`
 
 ---
 
-## Funktionen
+## Schnellstart – in zehn Schritten zur Auswertung
+
+1. **Ordner öffnen:** Oben links **Ordner wählen…** – alle CSV-Dateien des Ordners werden eingelesen. Format,
+   Trennzeichen, Zeitstempel und Zeichenkodierung erkennt SeriesTrace selbst. Passt etwas nicht, korrigiert
+   **Dateien** die Importeinstellungen mit Live-Vorschau.
+2. **Kurven auswählen:** In der Kurvenliste Kurven ein- und ausblenden; das Suchfeld filtert die Liste,
+   „Alle ein/aus“ wirkt auf die gefilterten Kurven. Kurven lassen sich in eigene Diagrammbereiche ziehen.
+3. **Zeitraum wählen:** Mit der Uhr-Schaltfläche eine Dauer (z. B. 1 Tag) oder einen Kalenderzeitraum
+   (z. B. letzte Woche) wählen, mit den Pfeilen daneben blättern. Die Übersichtsleiste unter dem Diagramm zeigt,
+   wo man sich im Gesamtzeitraum befindet.
+4. **Zoomen:** Rahmen im Diagramm aufziehen oder Mausrad. **Zurück** bzw. Rücktaste nimmt den letzten Zoom zurück,
+   Doppelklick zeigt wieder alles.
+5. **Werte ablesen:** Das Lineal folgt der Maus und zeigt Zeitpunkt, Werte aller Kurven und die Quelldatei.
+6. **Bereich auswerten:** **Bereich** (Taste A) blendet zwei Lineale A und B ein. Für jede Kurve stehen darunter
+   Minimum, Maximum, Mittelwert, Standardabweichung, Start/Ende und mehr – mit einem Klick nach Excel kopierbar.
+7. **Eine Kurve genauer ansehen:** **Analyse** (Taste D) öffnet die Seitenleiste: Kennzahlen, Verteilung,
+   Dauerlinie, Tagesgang, Spektrum, XY-Vergleich und Ereignisliste für den Bereich A–B bzw. die Ansicht.
+8. **Aufbereiten:** **Filter** glättet verrauschte Signale, **Ereignisse** markiert Grenzwertverletzungen oder zu
+   schnelle Änderungen, **Formel** berechnet neue Kurven (z. B. `[Vorlauf] - [Rücklauf]`). Das Original bleibt
+   immer erhalten.
+9. **Ergebnis weitergeben:** **Export** schreibt Rohwerte oder Intervallwerte (z. B. Tagesmittel mit Tagesbeginn
+   06:00) als CSV, **Bericht** erzeugt ein PDF mit Diagramm, Kennzahlen, Ereignissen und Tabellen, **Bild** kopiert
+   das Diagramm.
+10. **Arbeitsstand speichern:** **Arbeitsstand** merkt sich Ordner, Ansicht, Kurven, Filter, Ereignisregeln und
+    Formeln – beim nächsten Mal genau dort weitermachen. Mit **Live** werden neue Daten im Ordner laufend
+    übernommen.
+
+Beim ersten Start führt eine kurze Einführung durch die Oberfläche (erneut über **?** bzw. **F1**). Fast jedes
+Bedienelement erklärt sich, wenn man kurz mit der Maus darauf zeigt.
+
+## Maus und Tastatur
+
+| Aktion | Maus | Tastatur |
+|---|---|---|
+| Hinein-/Herauszoomen (Zeit) | Mausrad, Rahmen aufziehen | `+` / `-` |
+| Nur Y-Achse zoomen | Strg + Mausrad | `Y` (Zoom auf Y begrenzen) |
+| Nur X-Achse zoomen | Alt + Mausrad | `X` (Zoom auf X begrenzen) |
+| Verschieben | mittlere Maustaste ziehen, Umschalt + Ziehen, waagerechtes Scrollen | `←` / `→` |
+| Werkzeug Zoom-Rahmen / Verschieben | Werkzeugleiste | `Z` / `H` |
+| Letzten Zoom zurücknehmen | Zurück | Rücktaste, `Strg+Z` |
+| Alles anzeigen | Doppelklick ins Diagramm | `Pos1` |
+| Bereichsanalyse (Lineale A/B) ein/aus | Bereich | `A` |
+| Analyse-Seitenleiste ein/aus | Analyse | `D` |
+| Markierung entfernen, Menü schließen, Laden/Export abbrechen | – | `Esc` |
+| Hilfe und Einführung | ? | `F1` |
+| Vollbild | Vollbild-Schaltfläche | `F11` |
+
+## Funktionen im Überblick
+
+| Bereich | Funktionen |
+|---|---|
+| **Einlesen** | ganzer Ordner (optional mit Unterordnern), Spalten- und Langformat, Zeitspalten am Inhalt erkannt, Kodierung automatisch, Dateien ausschließen/filtern, Aktualisieren, Live-Ansicht |
+| **Diagramm** | Zoom/Verschieben, Zeiträume und Kalender, Übersichtsleiste, mehrere Diagrammbereiche, Y je Kurve oder gemeinsam, Lücken/Stufen/Messpunkte, Bild kopieren/speichern |
+| **Ablesen & Bereich** | Lineal mit Quelldatei, Bereichsanalyse A–B mit Statistik je Kurve, Kopieren nach Excel |
+| **Kennzahlen** | Anzahl, Min/Max mit Zeitpunkt, Mittelwert, zeitgewichteter Mittelwert, Median, Perzentile (P5–P95), IQR, Standardabweichung, Variationskoeffizient, Integral, Verfügbarkeit, Start/Ende/Δ |
+| **Auswertungen** | Verteilung, Dauerlinie (zeitgewichtet), Tagesgang mit frei wählbarem Tagesbeginn, Spektrum (FFT) mit stärksten Perioden, XY-Vergleich mit Ausgleichsgerade und R² |
+| **Signalaufbereitung** | Ausreißer (Hampel), gleitender Mittelwert/Median, Tiefpass PT1 (auch ohne Zeitverzug), Savitzky-Golay |
+| **Ereignisse** | Grenzwerte, Abweichung von Sollwert/gleitendem Mittel/anderer Kurve, schnelle Änderung; Mindestdauer, Zusammenfassen, Ereignisliste mit Sprung zur Stelle |
+| **Formeln** | berechnete Kurven aus beliebigen Kurven mit + − × ÷ ^, Vergleichen und Funktionen (abs, sqrt, ln, log10, exp, round, min, max, if …) |
+| **Export** | CSV mit Roh- oder Intervallwerten (Minute bis Jahr), frei wählbarer Tages-/Wochen-/Jahresbeginn, Kennzahl je Kurve (Mittel, Menge, Zählerdifferenz, Laufzeit, Schaltspiele …), Datenqualität, Exportprofile |
+| **Bericht** | PDF A4 hoch/quer mit Diagramm, Kennzahlen, Ereignissen, Intervalltabelle und Auswertungen je Kurve |
+| **Arbeitsstand** | kompletten Stand speichern und mit Vorschau wieder öffnen |
+| **Große Datenmengen** | Detailstufen fürs Zeichnen, Arbeitsdatei, blockweise exakte Berechnung, optional mehrere Prozessorkerne |
+
+---
+
+## Funktionen im Detail
 
 ### Daten
 - **Ordner wählen:** Alle `*.csv` des Ordners (optional mit Unterordnern) werden eingelesen.
@@ -82,94 +151,6 @@ Kommandozeile: `SeriesTrace.exe --folder "D:\Daten" --port 8765 --no-browser` (`
   wie „Wert“ oder „Value“ wird der Dateiname als Kurvenname verwendet, ein angehängtes Datum entfällt –
   `Temperatur Wohnzimmer.202611.csv` und `…202612.csv` ergeben eine durchgehende Kurve „Temperatur Wohnzimmer“.
 
-### Große Dateien und Speicherbedarf
-- Dateien werden **zeilenweise** eingelesen – auch Dateien mit mehreren hundert MB. Die Ladeanzeige zeigt den
-  Fortschritt in Prozent anhand der gelesenen Zeilen (bei mehreren Dateien nach Dateigröße gewichtet).
-- Gespeichert werden nur die Zahlen: 8 Byte je Zeitstempel und 8 Byte je Messwert.
-- **Gemeinsame Zeitachsen:** Kurven mit gleichen Zeitstempeln teilen sich eine einzige Zeitachse – innerhalb einer
-  Datei (`Zeit;A;B;C`) und über mehrere Dateien hinweg. Kurven mit anderen Zeitpunkten behalten ihre eigene;
-  Daten werden dabei nie verändert oder aufgefüllt.
-- Zeitstempel in den üblichen festen Formaten (`TT.MM.JJJJ hh:mm:ss`, `JJJJ-MM-TT hh:mm:ss`) werden über einen
-  Schnellweg gelesen; gleiche Zeitstempel in mehreren Zeitspalten einer Zeile werden nur einmal umgerechnet.
-- Das Einlesen läuft mit **niedriger Priorität** – andere Programme auf dem Rechner haben Vorrang.
-- Richtwert: 2 Mio. Zeilen mit zwei Zeit-/Wertpaaren (UTF-16) in ca. 5 s auf einem Kern; 10 Tagesdateien mit je
-  10 Messwerten (8,6 Mio. Werte) mit ca. 180 MB Arbeitsspeicher.
-- **Detailstufen fürs Zeichnen:** Zu jeder größeren Kurve werden einmalig Min/Max-Zusammenfassungen in mehreren
-  Stufen gebildet (je Stufe vierfach gröber, rund 5 % zusätzlicher Speicher). Beim Zeichnen wird die passende Stufe
-  gewählt – der Aufwand hängt dann von der Bildschirmbreite ab, nicht von der Datenmenge. Spitzen bleiben erhalten,
-  denn je Bildpunkt zählen Minimum und Maximum. Beim Hineinzoomen werden feinere Stufen und schließlich die
-  Originalwerte gezeichnet – es geht keine Genauigkeit verloren. Richtwert: ein Jahr mit 10-s-Werten, 4 Kurven
-  (12,6 Mio. Werte) in ca. 3 ms statt 210 ms je Bild. Berechnungen (Analyse, Filter, Export) nutzen immer die
-  Originalwerte.
-- **Arbeitsdatei für große Datenmengen:** Kleine und mittlere Datenmengen liegen wie bisher vollständig im
-  Arbeitsspeicher (am schnellsten). Überschreitet die Gesamtgröße der CSV-Dateien eine Grenze, legt SeriesTrace die
-  Werte stattdessen in einer **temporären Arbeitsdatei** ab (eigenes Binärformat, nur Python-Standardbibliothek).
-  Das Fenster lädt dann nur den sichtbaren Ausschnitt nach – herausgezoomt als Min/Max-Detailstufen, hineingezoomt
-  als Originalwerte. Der Arbeitsspeicher bleibt so weitgehend unabhängig von der Datenmenge.
-  - Einstellungen → „Große Datenmengen“: **automatisch** (Standard), immer oder nie; Grenzen **ab Datenmenge**
-    (Standard 1 GB) und **ab Anteil freier RAM** (Standard 30 %). Automatisch greift die Arbeitsdatei, sobald eine der
-    beiden Grenzen überschritten ist; ein leeres Feld schaltet die jeweilige Grenze ab. Eine Infozeile zeigt, ab
-    welcher Datenmenge die Arbeitsdatei gerade verwendet würde. Die Statuszeile nennt nach dem Laden den Modus.
-  - Analyse, Bereichsstatistik, Spektrum, Bericht und Export rechnen **mit den Originalwerten** des gewählten
-    Bereichs. Die Ergebnisse sind identisch mit dem Arbeitsspeicher-Modus.
-  - Passt ein Bereich in den Speicher, werden seine Originalwerte vollständig geladen. Die Grenze richtet sich nach dem
-    freien Arbeitsspeicher beim Öffnen des Ordners (8 % davon, 10 bis 40 Mio. Werte je Kurve), damit das
-    Programmfenster nicht zu viel Speicher belegt. Sie bleibt für den geladenen Ordner gleich. Die Analyse zeigt
-    in der Zeitraumzeile, ob „vollständig geladen“ oder „blockweise“ gerechnet wurde.
-  - **Größere Bereiche werden blockweise berechnet** (je 4 Mio. Werte, mit der Einstellung „Mehrere
-    Prozessorkerne“ auf mehreren Kernen gleichzeitig) und exakt zusammengeführt. Das Fenster hält dabei nur wenige
-    Blöcke gleichzeitig:
-    - Kennzahlen und Bereichsstatistik: Anzahl, Minimum/Maximum mit Zeitpunkt, Mittelwert, Standardabweichung,
-      zeitgewichteter Mittelwert, Integral, Start-/Endwert.
-    - Median und Perzentile: exakt über Werteklassen, die in wenigen Durchläufen eingegrenzt werden.
-    - Verteilung und Dauerlinie: Klassen werden je Block gezählt und addiert.
-    - Ereignisse (Kennzahlen, Liste, Bericht): Jeder Block prüft seine eigenen Werte, Ereignisse über eine
-      Blockgrenze hinweg werden zusammengefügt; danach gelten Zusammenfassen und Mindestdauer wie gewohnt. Bei
-      „Abweichung von einer anderen Kurve“ wird die Bezugskurve je Block passend dazu geladen.
-    - Filter: Jeder Block wird mit Rand (Filterfenster) gelesen, das Ergebnis entspricht dem Filter über die
-      ganze Kurve.
-    - Export und Intervalltabelle im Bericht: Der Bereich wird in Teilen berechnet, die an Intervallgrenzen enden.
-      Beim Export wird jeder Teil sofort in die Datei geschrieben, der gesamte Text liegt nie im Fenster.
-    - Export: Ein Fortschrittsbalken im Export-Dialog zeigt, wie weit die Datei ist; „Abbrechen“ hält einen
-      laufenden Export an (die angefangene Datei wird gelöscht). Erst wenn die Datei fertig ist, fragt der
-      Speichern-Dialog nach dem Ort.
-    - Tagesgang: Mittelwert und Spannweite je 15 Minuten werden blockweise addiert (ohne einzelne Tageslinien).
-    - Spektrum: aus blockweise gebildeten Mittelwerten auf einem gleichmäßigen Raster (höchstens rund 500 000
-      Punkte); lange Perioden wie Tage oder Wochen bleiben sichtbar, sehr kurze Perioden zeigt das Hineinzoomen.
-    - Nur der XY-Vergleich braucht alle Wertepaare auf einmal; bei so großen Bereichen erscheint dort der Hinweis,
-      den Bereich zu verkleinern.
-  - Filter und Ereignisse werden angezeigt, sobald Originalwerte sichtbar sind (beim Hineinzoomen); weit
-    herausgezoomt zeigt das Diagramm die ungefilterten Detailstufen.
-  - Die Arbeitsdatei liegt unter `%LOCALAPPDATA%\SeriesTrace\work` und wird beim Beenden gelöscht.
-  - Richtwert (1,04 GB CSV, 26 Mio. Zeilen, 104 Mio. Werte, Testrechner mit 2 Kernen): Hintergrundprogramm
-    höchstens ca. 250 MB statt 1,25 GB, Programmfenster ca. 1,0 statt 2,6 GB; Ladezeit etwa gleich (rund 2 min),
-    Kennzahlen identisch. Auch eine einzelne sehr große Datei wird blockweise (je 2 Mio. Zeilen) in die
-    Arbeitsdatei geschrieben, der Speicherbedarf beim Einlesen bleibt dadurch begrenzt. Mit der Einstellung
-    „Mehrere Prozessorkerne“ lesen auch hier mehrere Prozesse gleichzeitig; jeder fertige Block (ca. 32 MB) geht
-    sofort in die Arbeitsdatei.
-
-### Mehrere Prozessorkerne (optional)
-Unter **Einstellungen** (Zahnrad oben rechts, dort auch Nachkommastellen und Animationen) lässt sich die Arbeit auf mehrere Kerne
-verteilen – **standardmäßig aus**.
-- **Anzahl Kerne:** leer = automatisch die Hälfte der Kerne; eine eingegebene Zahl wird so begrenzt, dass immer
-  mindestens ein Kern frei bleibt. Der Dialog zeigt die Kerne des Rechners, den freien Arbeitsspeicher und wie viele
-  Kerne tatsächlich genutzt werden.
-- **Berechnungen:** Statt einem Rechen-Thread arbeiten so viele, wie Kerne genutzt werden – je Kurve einer. Filter und
-  Ereignisse mehrerer Kurven (z. B. nach dem Laden oder beim Öffnen eines Arbeitsstands) und die Kennzahlen der
-  Bereichsanalyse laufen dann gleichzeitig. Sehr große Bereiche einer Kurve (Arbeitsdatei) werden in Blöcke geteilt,
-  die auf mehreren Threads gleichzeitig berechnet werden (siehe „Arbeitsdatei für große Datenmengen“).
-- **Einlesen:** Große Dateien (ab 16 MB) werden an Zeilengrenzen in Blöcke geteilt und von Hilfsprozessen gleichzeitig
-  gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern. Die Hilfsprozesse laufen mit niedriger
-  Priorität und nur während des Ladens. Reicht der freie Arbeitsspeicher nicht, oder lässt sich eine Datei nicht
-  sicher aufteilen (z. B. Zeilenumbrüche in Anführungszeichen, UTF-32), wird automatisch auf einem Kern gelesen.
-  In **Dateien & Import** steht beim Format, wie die Datei gelesen wurde (z. B. „parallel gelesen (4 Prozesse)“).
-- **Viele Dateien:** Kleinere Dateien (unter 16 MB) werden ganz, aber mehrere gleichzeitig gelesen – je Hilfsprozess
-  eine Datei. Das beschleunigt z. B. Ordner mit vielen Tagesdateien; das Ergebnis ist identisch. Im Format steht
-  dann „mit anderen Dateien gleichzeitig gelesen“.
-- Die Hilfsprozesse sind dieselbe `SeriesTrace.exe` mit den Rechten des Benutzers – keine Netzwerkverbindung, keine
-  Administratorrechte. Manche Virenscanner werten neue Prozesse einer unsignierten EXE als auffällig. Rechen-Threads
-  laufen innerhalb des App-Fensters und starten keine eigenen Prozesse.
-- Arbeitsspeicher: Während ein Rechen-Thread eine Kurve bearbeitet, hält er vorübergehend eine Kopie ihrer Werte.
 
 ### Diagramm
 - Kompakte Werkzeugleiste in einer Zeile: Zoom-Rahmen / Verschieben, Zoom begrenzt auf **XY, X oder Y**, Zurück,
@@ -287,8 +268,150 @@ verteilen – **standardmäßig aus**.
 
 ---
 
+## Besonderheiten
+
+- **Allgemeiner CSV-Leser:** nicht auf bestimmte Geräte oder Programme zugeschnitten. Zeitspalten werden am Inhalt
+  erkannt, der Kurvenname ist der vollständige Spaltentext. Kurven mit gleichem Namen werden über alle Dateien
+  zusammengeführt – auch über Jahre hinweg.
+- **Daten bleiben unverändert:** Filter, Formeln und Ereignisse arbeiten neben den Originalwerten; nichts wird in
+  die CSV-Dateien zurückgeschrieben. Fehlende Werte werden nie aufgefüllt, sondern als Lücke gezeigt.
+- **Exakte Ergebnisse:** gerechnet wird mit 64-Bit-Gleitkommazahlen auf den Originalwerten – auch wenn das Diagramm
+  stark verdichtet ist und auch bei sehr großen Bereichen (blockweise, exakt zusammengeführt).
+- **Zeitgewichtete Kennzahlen:** Menge, zeitgewichteter Mittelwert, Laufzeit und Dauerlinie berücksichtigen
+  unregelmäßige Messabstände; lange Lücken verfälschen das Ergebnis nicht.
+- **Frei definierbarer Tag:** Intervalle wie „Betriebstag 06:00–05:59:59“, eigene Wochen- und Jahresanfänge – im
+  Export, im Bericht und in der Zeitauswahl.
+- **Bedienbar während gerechnet wird:** Berechnungen laufen im Hintergrund, eine Ladeanzeige zeigt den Fortschritt,
+  Laden und Export lassen sich jederzeit abbrechen.
+- **Ohne Installation und offline:** eine EXE, keine Registry-Einträge, keine Internetverbindung, keine
+  Fremdbibliotheken (nur die Python-Standardbibliothek). Stückliste (SBOM) bei jedem Release.
+- **Übersetzbar:** alle Texte in einer Textbibliothek.
+
+### Große Dateien und Speicherbedarf
+- Dateien werden **zeilenweise** eingelesen – auch Dateien mit mehreren hundert MB. Die Ladeanzeige zeigt den
+  Fortschritt in Prozent anhand der gelesenen Zeilen (bei mehreren Dateien nach Dateigröße gewichtet).
+- Gespeichert werden nur die Zahlen: 8 Byte je Zeitstempel und 8 Byte je Messwert.
+- **Gemeinsame Zeitachsen:** Kurven mit gleichen Zeitstempeln teilen sich eine einzige Zeitachse – innerhalb einer
+  Datei (`Zeit;A;B;C`) und über mehrere Dateien hinweg. Kurven mit anderen Zeitpunkten behalten ihre eigene;
+  Daten werden dabei nie verändert oder aufgefüllt.
+- Zeitstempel in den üblichen festen Formaten (`TT.MM.JJJJ hh:mm:ss`, `JJJJ-MM-TT hh:mm:ss`) werden über einen
+  Schnellweg gelesen; gleiche Zeitstempel in mehreren Zeitspalten einer Zeile werden nur einmal umgerechnet.
+- Das Einlesen läuft mit **niedriger Priorität** – andere Programme auf dem Rechner haben Vorrang.
+- Richtwert: 2 Mio. Zeilen mit zwei Zeit-/Wertpaaren (UTF-16) in ca. 5 s auf einem Kern; 10 Tagesdateien mit je
+  10 Messwerten (8,6 Mio. Werte) mit ca. 180 MB Arbeitsspeicher.
+- **Detailstufen fürs Zeichnen:** Zu jeder größeren Kurve werden einmalig Min/Max-Zusammenfassungen in mehreren
+  Stufen gebildet (je Stufe vierfach gröber, rund 5 % zusätzlicher Speicher). Beim Zeichnen wird die passende Stufe
+  gewählt – der Aufwand hängt dann von der Bildschirmbreite ab, nicht von der Datenmenge. Spitzen bleiben erhalten,
+  denn je Bildpunkt zählen Minimum und Maximum. Beim Hineinzoomen werden feinere Stufen und schließlich die
+  Originalwerte gezeichnet – es geht keine Genauigkeit verloren. Richtwert: ein Jahr mit 10-s-Werten, 4 Kurven
+  (12,6 Mio. Werte) in ca. 3 ms statt 210 ms je Bild. Berechnungen (Analyse, Filter, Export) nutzen immer die
+  Originalwerte.
+- **Arbeitsdatei für große Datenmengen:** Kleine und mittlere Datenmengen liegen wie bisher vollständig im
+  Arbeitsspeicher (am schnellsten). Überschreitet die Gesamtgröße der CSV-Dateien eine Grenze, legt SeriesTrace die
+  Werte stattdessen in einer **temporären Arbeitsdatei** ab (eigenes Binärformat, nur Python-Standardbibliothek).
+  Das Fenster lädt dann nur den sichtbaren Ausschnitt nach – herausgezoomt als Min/Max-Detailstufen, hineingezoomt
+  als Originalwerte. Der Arbeitsspeicher bleibt so weitgehend unabhängig von der Datenmenge.
+  - Einstellungen → „Große Datenmengen“: **automatisch** (Standard), immer oder nie; Grenzen **ab Datenmenge**
+    (Standard 1 GB) und **ab Anteil freier RAM** (Standard 30 %). Automatisch greift die Arbeitsdatei, sobald eine der
+    beiden Grenzen überschritten ist; ein leeres Feld schaltet die jeweilige Grenze ab. Eine Infozeile zeigt, ab
+    welcher Datenmenge die Arbeitsdatei gerade verwendet würde. Die Statuszeile nennt nach dem Laden den Modus.
+  - Analyse, Bereichsstatistik, Spektrum, Bericht und Export rechnen **mit den Originalwerten** des gewählten
+    Bereichs. Die Ergebnisse sind identisch mit dem Arbeitsspeicher-Modus.
+  - Passt ein Bereich in den Speicher, werden seine Originalwerte vollständig geladen. Die Grenze richtet sich nach dem
+    freien Arbeitsspeicher beim Öffnen des Ordners (8 % davon, 10 bis 40 Mio. Werte je Kurve), damit das
+    Programmfenster nicht zu viel Speicher belegt. Sie bleibt für den geladenen Ordner gleich. Die Analyse zeigt
+    in der Zeitraumzeile, ob „vollständig geladen“ oder „blockweise“ gerechnet wurde.
+  - **Größere Bereiche werden blockweise berechnet** (je 4 Mio. Werte, mit der Einstellung „Mehrere
+    Prozessorkerne“ auf mehreren Kernen gleichzeitig) und exakt zusammengeführt. Das Fenster hält dabei nur wenige
+    Blöcke gleichzeitig:
+    - Kennzahlen und Bereichsstatistik: Anzahl, Minimum/Maximum mit Zeitpunkt, Mittelwert, Standardabweichung,
+      zeitgewichteter Mittelwert, Integral, Start-/Endwert.
+    - Median und Perzentile: exakt über Werteklassen, die in wenigen Durchläufen eingegrenzt werden.
+    - Verteilung und Dauerlinie: Klassen werden je Block gezählt und addiert.
+    - Ereignisse (Kennzahlen, Liste, Bericht): Jeder Block prüft seine eigenen Werte, Ereignisse über eine
+      Blockgrenze hinweg werden zusammengefügt; danach gelten Zusammenfassen und Mindestdauer wie gewohnt. Bei
+      „Abweichung von einer anderen Kurve“ wird die Bezugskurve je Block passend dazu geladen.
+    - Filter: Jeder Block wird mit Rand (Filterfenster) gelesen, das Ergebnis entspricht dem Filter über die
+      ganze Kurve.
+    - Export und Intervalltabelle im Bericht: Der Bereich wird in Teilen berechnet, die an Intervallgrenzen enden.
+      Beim Export wird jeder Teil sofort in die Datei geschrieben, der gesamte Text liegt nie im Fenster.
+    - Export: Ein Fortschrittsbalken im Export-Dialog zeigt, wie weit die Datei ist; „Abbrechen“ hält einen
+      laufenden Export an (die angefangene Datei wird gelöscht). Erst wenn die Datei fertig ist, fragt der
+      Speichern-Dialog nach dem Ort.
+    - Tagesgang: Mittelwert und Spannweite je 15 Minuten werden blockweise addiert (ohne einzelne Tageslinien).
+    - Spektrum: aus blockweise gebildeten Mittelwerten auf einem gleichmäßigen Raster (höchstens rund 500 000
+      Punkte); lange Perioden wie Tage oder Wochen bleiben sichtbar, sehr kurze Perioden zeigt das Hineinzoomen.
+    - Nur der XY-Vergleich braucht alle Wertepaare auf einmal; bei so großen Bereichen erscheint dort der Hinweis,
+      den Bereich zu verkleinern.
+  - Filter und Ereignisse werden angezeigt, sobald Originalwerte sichtbar sind (beim Hineinzoomen); weit
+    herausgezoomt zeigt das Diagramm die ungefilterten Detailstufen.
+  - Die Arbeitsdatei liegt unter `%LOCALAPPDATA%\SeriesTrace\work` und wird beim Beenden gelöscht.
+  - Richtwert (1,04 GB CSV, 26 Mio. Zeilen, 104 Mio. Werte, Testrechner mit 2 Kernen): Hintergrundprogramm
+    höchstens ca. 250 MB statt 1,25 GB, Programmfenster ca. 1,0 statt 2,6 GB; Ladezeit etwa gleich (rund 2 min),
+    Kennzahlen identisch. Auch eine einzelne sehr große Datei wird blockweise (je 2 Mio. Zeilen) in die
+    Arbeitsdatei geschrieben, der Speicherbedarf beim Einlesen bleibt dadurch begrenzt. Mit der Einstellung
+    „Mehrere Prozessorkerne“ lesen auch hier mehrere Prozesse gleichzeitig; jeder fertige Block (ca. 32 MB) geht
+    sofort in die Arbeitsdatei.
+
+### Mehrere Prozessorkerne (optional)
+Unter **Einstellungen** (Zahnrad oben rechts, dort auch Nachkommastellen und Animationen) lässt sich die Arbeit auf mehrere Kerne
+verteilen – **standardmäßig aus**.
+- **Anzahl Kerne:** leer = automatisch die Hälfte der Kerne; eine eingegebene Zahl wird so begrenzt, dass immer
+  mindestens ein Kern frei bleibt. Der Dialog zeigt die Kerne des Rechners, den freien Arbeitsspeicher und wie viele
+  Kerne tatsächlich genutzt werden.
+- **Berechnungen:** Statt einem Rechen-Thread arbeiten so viele, wie Kerne genutzt werden – je Kurve einer. Filter und
+  Ereignisse mehrerer Kurven (z. B. nach dem Laden oder beim Öffnen eines Arbeitsstands) und die Kennzahlen der
+  Bereichsanalyse laufen dann gleichzeitig. Sehr große Bereiche einer Kurve (Arbeitsdatei) werden in Blöcke geteilt,
+  die auf mehreren Threads gleichzeitig berechnet werden (siehe „Arbeitsdatei für große Datenmengen“).
+- **Einlesen:** Große Dateien (ab 16 MB) werden an Zeilengrenzen in Blöcke geteilt und von Hilfsprozessen gleichzeitig
+  gelesen; das Ergebnis ist identisch mit dem Einlesen auf einem Kern. Die Hilfsprozesse laufen mit niedriger
+  Priorität und nur während des Ladens. Reicht der freie Arbeitsspeicher nicht, oder lässt sich eine Datei nicht
+  sicher aufteilen (z. B. Zeilenumbrüche in Anführungszeichen, UTF-32), wird automatisch auf einem Kern gelesen.
+  In **Dateien & Import** steht beim Format, wie die Datei gelesen wurde (z. B. „parallel gelesen (4 Prozesse)“).
+- **Viele Dateien:** Kleinere Dateien (unter 16 MB) werden ganz, aber mehrere gleichzeitig gelesen – je Hilfsprozess
+  eine Datei. Das beschleunigt z. B. Ordner mit vielen Tagesdateien; das Ergebnis ist identisch. Im Format steht
+  dann „mit anderen Dateien gleichzeitig gelesen“.
+- Die Hilfsprozesse sind dieselbe `SeriesTrace.exe` mit den Rechten des Benutzers – keine Netzwerkverbindung, keine
+  Administratorrechte. Manche Virenscanner werten neue Prozesse einer unsignierten EXE als auffällig. Rechen-Threads
+  laufen innerhalb des App-Fensters und starten keine eigenen Prozesse.
+- Arbeitsspeicher: Während ein Rechen-Thread eine Kurve bearbeitet, hält er vorübergehend eine Kopie ihrer Werte.
+
+---
+
+## Ausblick
+
+Bis einschließlich Version 3.x liest SeriesTrace ausschließlich CSV-Dateien.
+
+**V3.10 – weitere Analysefunktionen** (geplant, in drei Paketen):
+- **Paket A:** Formelfunktionen für Ableitung, laufendes Integral und zeitliche Verschiebung; Normierung der
+  Anzeige (Z-Score, Min–Max, Start = 0 %); Ereignisregeln „eingefrorener Wert“ und „Datenlücke“ mit Markierung im
+  Diagramm; Kennzahlen P1, P99 und MAD; Hochpass-Filter; Bereichsstatistik als Markdown/JSON exportieren.
+- **Paket B:** Autokorrelation; Zeitversatz zwischen zwei Kurven finden (Kreuzkorrelation) und Kurve testweise
+  verschieben; Vergleich zweier Zeitfenster (A/B); Dichtedarstellung im XY-Vergleich.
+- **Paket C:** Spektrogramm (Spektrum über die Zeit); Erkennung von Sprüngen und Niveauwechseln; gewichtete
+  Dauerlinie; Hinweis auf mehrere Häufungen in der Verteilung.
+
+Auch die neuen Funktionen sollen bei sehr großen Bereichen funktionieren – blockweise oder mit klarem Hinweis.
+
+**V4.0:** Anbindung von Zeitreihendatenbanken (z. B. InfluxDB), Dashboard mit Kennzahlen, Schwellwert-Überwachung
+und Vergleichen zwischen Messstellen sowie Berichtsvorlagen.
+- Zuerst InfluxDB 2.x/3.x, später weitere Zeitreihendatenbanken mit HTTP-Schnittstelle (z. B. QuestDB,
+  VictoriaMetrics). Angebunden nur über die Python-Standardbibliothek – keine zusätzlichen Fremdbibliotheken.
+- Verbindungsdialog mit Verbindungstest, Kurvenliste mit Suche und Auswahl, Live-Ansicht und Arbeitsstände wie bei
+  CSV. Die Datenbank verdichtet selbst, das Fenster lädt nur den sichtbaren Ausschnitt (gleiche Schnittstelle wie
+  die Arbeitsdatei).
+- Zugangsdaten werden in der Windows-Anmeldeinformationsverwaltung gespeichert, nie in Arbeitsständen und nie im
+  Programmfenster; Verbindungen nur verschlüsselt mit Zertifikatsprüfung, empfohlen mit Nur-Lese-Zugang.
+- Dashboard: Kacheln mit Kennzahlen und Verlauf, Vergleich mit dem Vorzeitraum, Schwellwert-Überwachung,
+  Vergleich zwischen Messstellen. Berichtsvorlagen für Tag, Woche und Monat, auch wiederkehrend.
+
+**Langfristig (V5.0):** Betrieb als Webserver: SeriesTrace auf einem eigenen Server bereitstellen, mit Anmeldung,
+Anzeige auch auf Smartphone und Tablet und eigenen Daten je Benutzer.
+
+---
+
 ## EXE erstellen
-**Automatisch (GitHub):** Versions-Tag setzen – `git tag v3.9.0 && git push origin v3.9.0`. GitHub Actions testet,
+**Automatisch (GitHub):** Versions-Tag setzen – `git tag V3.9.1 && git push origin V3.9.1`. GitHub Actions testet,
 baut die EXE und legt ein Release mit ZIP-Datei an (`.github/workflows/release.yml`).
 
 **Lokal:**
@@ -308,7 +431,7 @@ wie die SignPath Foundation. Firmenname/Copyright der Datei-Eigenschaften: `vers
 Tests (laufen bei jedem Push automatisch, siehe `.github/workflows/ci.yml`):
 ```
 python -m unittest discover -s tests -v
-node --test tests/formula.test.js tests/filters.test.js tests/safety.test.js tests/spectrum.test.js
+node --test tests/formula.test.js tests/filters.test.js tests/safety.test.js tests/spectrum.test.js tests/blockstats.test.js
 ```
 Kommentare im Programmcode sind englisch; Texte der Oberfläche stehen ausschließlich in `web/lang/de.js`.
 Hinweise zum Mitwirken: `CONTRIBUTING.md`, Änderungen: `CHANGELOG.md`, Sicherheit: `SECURITY.md`.
@@ -353,13 +476,7 @@ tools/make_sbom.py  Stückliste (SBOM) aus dem gebauten Programmordner erzeugen
 beispieldaten/      Beispieldateien zum Ausprobieren
 ```
 
-**Ausblick – Zeitreihendatenbanken:** Bis einschließlich 3.x liest SeriesTrace ausschließlich CSV-Dateien. Mit
-Version 4.0 kommt die Anbindung von Zeitreihendatenbanken (zuerst InfluxDB 2.x/3.x, später z. B. QuestDB,
-TimescaleDB, VictoriaMetrics). Sie nutzen dieselbe Schnittstelle wie die Arbeitsdatei
-(„Ausschnitt + Detailstufe liefern“, `store.DiskCurve.window/raw`): Die Datenbank verdichtet selbst, das Fenster
-lädt nur den sichtbaren Ausschnitt, Live-Ansicht und Arbeitsstände funktionieren gleich. Zugangsdaten würden in der
-Windows-Anmeldeinformationsverwaltung gespeichert und nie an das Fenster gegeben.
-
+### Schnittstelle
 API (nur lokal, `127.0.0.1`, jede Anfrage mit Sitzungsschlüssel – siehe „Sicherheit“):
 - `GET /api/settings`, `/api/info`, `/api/progress` (Ladefortschritt)
 - `GET /api/series?id=N&part=t|v|tv[&from=i]` – binär: uint32 n, 4 Byte Füllung, dann n × float64 Zeit [ms] und/oder Wert

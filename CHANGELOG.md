@@ -1,5 +1,21 @@
 # Änderungen
 
+## 3.9.1 – 2026-12-16
+Fehlerkorrekturen aus dem ersten Blick auf 3.9.0:
+- **Laden abbrechen:** Beim gleichzeitigen Lesen vieler Dateien wird „Abbrechen“ jetzt sofort umgesetzt, auch
+  während die Hilfsprozesse noch starten (unter Windows bei der EXE spürbar langsam).
+- **Fortschritt:** läuft nur noch vorwärts. Das Übernehmen der gleichzeitig gelesenen Dateien heißt jetzt
+  „Kurven werden zusammengeführt“ statt scheinbar ein zweites Einlesen von 0 % an.
+- **Dateien & Import:** größerer Dialog mit fester Höhe; die Dateiliste scrollt in sich (waagerecht und senkrecht),
+  die Scrollbalken sind immer sichtbar. Die Importeinstellungen rechts scrollen als Ganzes, die Vorschau behält ihre
+  Höhe. Knopf „Übernehmen & neu einlesen“ wieder mit Leerzeichen. Alle Dialoge in kleinen Fenstern geprüft.
+- Live-Abfrage pausiert, solange ein Ordner geladen wird.
+- Release-Workflow startet auch bei Tags mit großem V (`V3.9.1`); `.gitignore` schließt den Testdaten-Ordner aus.
+- **README neu gegliedert:** Schnellstart als Anleitung in zehn Schritten, Tabelle Maus und Tastatur, Funktionen im
+  Überblick (Tabelle) und im Detail, Abschnitt „Besonderheiten“ (u. a. große Datenmengen, mehrere Kerne) und
+  „Ausblick“ mit V3.10 (weitere Analysefunktionen in drei Paketen), V4.0 (Zeitreihendatenbanken, Dashboard,
+  Berichtsvorlagen) und V5.0 (Webserver).
+
 ## 3.9.0 – 2026-12-15
 Erweiterungen:
 - **Bericht – Analyse je Kurve:** Verteilung, Dauerlinie, Tagesgang, Spektrum und XY sind einzeln wählbar (bisher nur

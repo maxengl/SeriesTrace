@@ -1,9 +1,9 @@
-# Erstellt bei einem Versions-Tag (z. B. v3.0.0) automatisch die Windows-EXE und ein GitHub-Release.
-#   git tag v3.0.0 && git push origin v3.0.0
+# Erstellt bei einem Versions-Tag (z. B. V3.9.1) automatisch die Windows-EXE und ein GitHub-Release.
+#   git tag V3.9.1 && git push origin V3.9.1
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'V*']
 permissions:
   contents: write
 jobs:
@@ -20,7 +20,7 @@ jobs:
         run: |
           V=$(python -c "import re;print(re.search(r'VERSION = \"([^\"]+)\"', open('app.py', encoding='utf-8').read()).group(1))")
           TAG=$(echo "${GITHUB_REF_NAME}" | tr 'V' 'v')      # V3.0.0 und v3.0.0 sind beide erlaubt
-          test "v$V" = "$TAG" || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu VERSION $V in app.py – Tag muss v$V heißen"; exit 1; }
+          test "v$V" = "$TAG" || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu VERSION $V in app.py – Tag muss V$V heißen"; exit 1; }
       - name: Tests
         run: python -m unittest discover -s tests
       - name: EXE bauen

@@ -254,15 +254,26 @@ class ParallelReader:
         out = {}
         if self.workers < 2 or len(paths) < 2:
             return out
+        if stop and stop():
+            return out
         pool = self._ensure()
         # large files first, so the processes finish at about the same time
         jobs = sorted(((p, options) for p in paths), key=lambda j: -_size(j[0]))
-        for path, pf in pool.imap_unordered(_parse_whole, jobs, chunksize=1):
+        it = pool.imap_unordered(_parse_whole, jobs, chunksize=1)
+        for _ in range(len(jobs)):
+            # wait in short steps, so that "cancel" is noticed at once – also while the helper processes are
+            # still starting (slow for the EXE under Windows) and no file is finished yet
+            while True:
+                if stop and stop():
+                    return out
+                try:
+                    path, pf = it.next(timeout=0.25)
+                    break
+                except mp.TimeoutError:
+                    continue
             out[path] = pf
             if on_done:
                 on_done(path)
-            if stop and stop():
-                break
         return out
 
     def plan(self, path, total_lines, ncols):

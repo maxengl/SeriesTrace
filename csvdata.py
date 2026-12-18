@@ -905,9 +905,14 @@ class CsvFolderSource(DataSource):
         prog = progress or (lambda _d: None)
         stop = cancel or (lambda: False)
 
+        shown = [0.0]                                # progress only goes forward (several phases count it)
+
         def report(d):
             if stop():
                 raise LoadCancelled()
+            if "pct" in d:
+                d = dict(d, pct=max(shown[0], d["pct"]))
+                shown[0] = d["pct"]
             prog(d)
 
         def wanted(p):
@@ -957,7 +962,8 @@ class CsvFolderSource(DataSource):
         for idx, p in enumerate(paths):
             rel = os.path.relpath(p, folder)
             base_pct = done_bytes / total_bytes * 92
-            report({"phase": "read", "pct": base_pct, "file": rel, "index": idx + 1, "count": len(paths)})
+            report({"phase": "merge" if p in pre else "read", "pct": base_pct,   # read files of the parallel phase: taken over
+                    "file": rel, "index": idx + 1, "count": len(paths)})
             done_bytes += sizes.get(p, 0)
             info = {"name": rel, "rows": 0, "skipped": 0, "curves": 0, "format": "", "error": None, "encoding": "",
                     "excluded": False, "size": 0}

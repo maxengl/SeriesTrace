@@ -46,7 +46,7 @@ const Live = (() => {
 
   async function tick() {
     if (!cfg().on) return;
-    if (busy || document.body.classList.contains('working')) { arm(); return; }
+    if (busy || document.body.classList.contains('working') || document.body.classList.contains('busy')) { arm(); return; }   // not while loading
     busy = true;
     try {
       const r = await api('/api/live', {});

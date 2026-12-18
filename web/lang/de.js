@@ -872,6 +872,7 @@
   'ui.impReset.allesAutomatisch': 'Alles automatisch',
   'ui.impBox.vorschau': 'Vorschau:',
   'ui.srcApply.neuEinlesen': 'neu einlesen',
+  'ui.srcApply.full': 'Übernehmen & neu einlesen',
   'ui.exportDlg.exportCsv': 'Export (CSV)',
   'ui.exProfSave.speichern': 'Speichern',
   'ui.exProfDel.loeschen': 'Löschen',
